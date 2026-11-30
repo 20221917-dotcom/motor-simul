@@ -5,7 +5,7 @@ import streamlit as st
 from ui import realtime
 from ui.pages.lecture_common import check, link, ref
 
-HEIGHTS = {"structure": 1275, "rotating": 1316, "emf": 1043, "equivalent": 716, "characteristics": 1369, "rotor": 1173, "tests": 377, "speed": 2115, "synchronous": 1352}
+HEIGHTS = {"structure": 1275, "rotating": 1316, "wiring": 2210, "emf": 1043, "equivalent": 716, "characteristics": 1369, "rotor": 1173, "tests": 377, "speed": 2115, "synchronous": 1352}
 
 
 def _lab(tab):
@@ -25,6 +25,15 @@ def _rotating():
           "극수를 4로 바꾸면 N–S 가 두 쌍, 1주기에 반 바퀴만 돔",
           "단상이면 제자리에서 크기만 변하는 교번 자계 (회전하지 않음), 불평형이면 회전하면서 크기가 출렁임 (타원 회전자계)")
     link("유도전동기 시뮬레이터: 실시간 회전자계와 슬립", "induction")
+
+
+def _wiring():
+    ref("4.1.3 Y-결선된 3상 권선형 유도 전동기의 모델 · 4.1.1 회전자 (농형·권선형) · 회전자 권선의 등가회로 · 4.1.8 슬립링과 외부 저항")
+    _lab("wiring")
+    check("고정자 기자력 Fs 와 회전자 기자력 Fr 은 같은 속도(동기 속도)로 함께 돌고, 회전자(노란 표시)는 그보다 슬립만큼 느리게 돎",
+          "회전자 전류의 주파수는 s·f: 슬립을 1(정지)로 올리면 60 Hz, 0.05 면 3 Hz",
+          "권선형은 슬립링으로 외부 저항을 달아 최대 토크가 나는 속도를 옮길 수 있음 (기동 토크 증가, 기동 전류 감소) — 농형은 단자가 없어 불가",
+          "Y 결선: 권선 전압 = 선간 전압/√3, Δ 결선: 권선 전류 = 선전류/√3")
 
 
 def _emf():
@@ -88,8 +97,8 @@ def _synchronous():
 def render():
     st.title("📕 4장 교류 전동기의 회전 원리")
     st.caption("강의 자료 4장의 회전자계, 유도 전동기 등가회로·특성·정수 측정·속도 제어, 동기 전동기를 직접 바꿔 가며 확인합니다.")
-    tabs = st.tabs(["4.1 아라고 원판·구조·철손", "4.1.2 회전자계", "4.1.3 유기 기전력·슬립", "4.1.3 등가회로·전력 흐름", "4.1.4 특성·운전점", "4.1.6 회전자 구조",
+    tabs = st.tabs(["4.1 아라고 원판·구조·철손", "4.1.2 회전자계", "4.1.3 Y결선·회전자 구조", "4.1.3 유기 기전력·슬립", "4.1.3 등가회로·전력 흐름", "4.1.4 특성·운전점", "4.1.6 회전자 구조",
                     "4.1.7 정수 측정", "4.1.8 속도 제어·영역", "4.2 동기 전동기"])
-    for tab, fn in zip(tabs, (_structure, _rotating, _emf, _equivalent, _characteristics, _rotor_types, _tests, _speed_control, _synchronous)):
+    for tab, fn in zip(tabs, (_structure, _rotating, _wiring, _emf, _equivalent, _characteristics, _rotor_types, _tests, _speed_control, _synchronous)):
         with tab:
             fn()

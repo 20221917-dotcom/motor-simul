@@ -243,6 +243,231 @@
     });
   };
 
+  // ---------------------------------------------------------------- 4.1.3 Y결선 3상 권선형 모델 · 회전자 구조
+  const WOUND = "권선형 (슬립링 + 외부 저항)", CAGE = "농형 (도체 막대 + 단락환)";
+  function wiringState(v, tdeg) {
+    const Rr = IM.Rr + (v.rt === WOUND ? v.Rext : 0), Mo = Object.assign({}, IM, { Rr }), s = Math.max(v.sl, 1e-3), r = circuit(s, Mo);
+    const w = M.rad(tdeg), a1 = r.I1.arg(), a2 = r.I2.scale(-1).arg(), I1 = r.I1.abs(), I2 = r.I2.abs(), Im = r.I1.sub(r.I2).abs();
+    const is = [0, 1, 2].map((k) => Math.SQRT2 * I1 * Math.cos(w + a1 - 2 * Math.PI * k / 3));
+    const ir = [0, 1, 2].map((k) => Math.SQRT2 * I2 * Math.cos(s * w + a2 - 2 * Math.PI * k / 3));
+    return { s, r, Rr, Mo, I1, I2, Im, a1, a2, w, is, ir, th: (1 - s) * w, Fs: w + a1, Fr: w + a2, Fm: w + r.I1.sub(r.I2).arg() };
+  }
+  // 단면도 (슬라이드 13 왼쪽): 고정자 3상 도체 · 회전자 도체 · 회전자계
+  function crossSVG(st, v) {
+    const o = svg.start(360, 360), cx0 = 180, cy0 = 180, P = (r, a) => [cx0 + r * Math.cos(a), cy0 - r * Math.sin(a)];
+    svg.circle(o, cx0, cy0, 165, "#eef1f6", "#94a3b8", 1.5); svg.circle(o, cx0, cy0, 128, "#fff", "#94a3b8", 1.5);
+    svg.circle(o, cx0, cy0, 98, v.rt === CAGE ? "#f3efe6" : "#eef6f3", "#64748b", 1.5); svg.circle(o, cx0, cy0, 9, "#cbd5e1", "#64748b", 1);
+    const mx = Math.SQRT2 * Math.max(st.I1, st.I2, 1e-9);
+    const cond = (x, y, i, col, rr = 9) => {
+      const a = Math.min(Math.abs(i) / mx, 1); o.push(`<circle cx="${x}" cy="${y}" r="${rr}" fill="${col}" fill-opacity="${0.12 + 0.55 * a}" stroke="${col}" stroke-width="1.5"/>`);
+      if (Math.abs(i) / mx < 0.08) return;
+      if (i > 0) svg.circle(o, x, y, 2.6, "#111", "#111", 1); else { const d = rr * 0.5; svg.line(o, x - d, y - d, x + d, y + d, "#111", 1.6); svg.line(o, x - d, y + d, x + d, y - d, "#111", 1.6); }
+    };
+    PH.forEach((q, k) => {           // 고정자: k상 축 = 120k°, 도체는 축 ±90°
+      const ax = 2 * Math.PI * k / 3, [x1, y1] = P(146, ax + Math.PI / 2), [x2, y2] = P(146, ax - Math.PI / 2);
+      cond(x1, y1, st.is[k], COLP[q]); cond(x2, y2, -st.is[k], COLP[q]);
+      const [tx, ty] = P(146, ax + Math.PI / 2 + 0.2), [ux, uy] = P(146, ax - Math.PI / 2 + 0.2);
+      svg.text(o, tx, ty, `${q}s`, 11, COLP[q], "middle", "bold"); svg.text(o, ux, uy, `${q}s′`, 11, COLP[q], "middle", "bold");
+    });
+    if (v.rt === WOUND) PH.forEach((q, k) => {
+      const ax = st.th + 2 * Math.PI * k / 3, [x1, y1] = P(80, ax + Math.PI / 2), [x2, y2] = P(80, ax - Math.PI / 2);
+      cond(x1, y1, st.ir[k], COLP[q], 8); cond(x2, y2, -st.ir[k], COLP[q], 8);
+      const [lx, ly] = P(60, ax + Math.PI / 2); svg.text(o, lx, ly, `${q}r`, 10, COLP[q]);
+      const [ex, ey] = P(96, ax); svg.line(o, cx0, cy0, ex, ey, COLP[q], 1, "3 3");
+    });
+    else for (let j = 0; j < 20; j++) {
+      const a = st.th + 2 * Math.PI * j / 20, [x, y] = P(84, a), i = Math.SQRT2 * st.I2 * Math.cos(a - st.Fr - Math.PI / 2);
+      cond(x, y, i, "#b45309", 6.5);
+    }
+    const [mkx, mky] = P(98, st.th); o.push(`<polygon points="${mkx},${mky} ${P(108, st.th + 0.06).join(",")} ${P(108, st.th - 0.06).join(",")}" fill="#e9c46a" stroke="#92400e"/>`);
+    const sc = 88 / Math.max(st.I1, st.I2, 1e-9), arr = (ang, len, col, lab) => { const [x, y] = P(len, ang); svg.arrow(o, cx0, cy0, x, y, col, 3.2); const [lx, ly] = P(len + 14, ang); svg.text(o, lx, ly, lab, 12, col, "middle", "bold"); };
+    arr(st.Fs, st.I1 * sc, "#1d4ed8", "Fs"); arr(st.Fr, st.I2 * sc, "#d62828", "Fr"); arr(st.Fm, Math.max(st.Im * sc, 18), "#111", "Fm");
+    return svg.done(o);
+  }
+  // Y(또는 Δ) 결선 회로도 (슬라이드 13 오른쪽 + 슬라이드 40 슬립링·외부 저항)
+  function wyeCircuitSVG(st, v) {
+    const W = 940, H = 330, o = svg.start(W, H), ang = [90, 210, 330].map(M.rad);
+    const f1 = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(1)} A`;
+    // 전원 단자
+    svg.text(o, 60, 22, "3상 전원 (380 V, 60 Hz)", 12, "#333", "middle", "bold");
+    const term = [[60, 70], [60, 165], [60, 260]];
+    // 고정자
+    const cx1 = 270, cy1 = 175;
+    svg.text(o, cx1, 18, v.conn === "Y 결선" ? "고정자 권선 (Y 결선)" : "고정자 권선 (Δ 결선)", 13, "#1f2937", "middle", "bold");
+    if (v.conn === "Y 결선") {
+      const ends = ang.map((a) => [cx1 + 115 * Math.cos(a), cy1 - 115 * Math.sin(a)]);
+      PH.forEach((q, k) => {
+        const a = ang[k], p = (d) => [cx1 + d * Math.cos(a), cy1 - d * Math.sin(a)];
+        svg.line(o, cx1, cy1, ...p(20)); svg.inductor(o, ...p(20), ...p(62), COLP[q]); svg.resistor(o, ...p(62), ...p(98), COLP[q]); svg.line(o, ...p(98), ...ends[k]);
+        const [lx, ly] = p(60); svg.text(o, lx + (k === 0 ? 26 : 0), ly + (k === 0 ? 0 : -18), `${q}상 Ns`, 11, COLP[q]);
+        svg.line(o, ...ends[k], term[k][0] + 50, ends[k][1], "#333", 1.6); svg.line(o, term[k][0] + 50, ends[k][1], term[k][0] + 50, term[k][1]); svg.line(o, term[k][0] + 50, term[k][1], term[k][0] + 8, term[k][1]);
+        svg.circle(o, ...term[k], 6, "#fff"); svg.text(o, term[k][0], term[k][1] - 16, q, 12, COLP[q], "middle", "bold");
+        svg.text(o, term[k][0] + 50, term[k][1] + 16, `i${q}s ${f1(st.is[k])}`, 11, "#d62828", "start");
+      });
+      svg.circle(o, cx1, cy1, 4, "#111"); svg.text(o, cx1 - 8, cy1 - 12, "중성점 n", 10, "#555", "end");
+    } else {
+      const V = ang.map((a) => [cx1 + 115 * Math.cos(a), cy1 - 115 * Math.sin(a)]), iw = st.I1 / Math.sqrt(3);
+      PH.forEach((q, k) => {
+        const A = V[k], B = V[(k + 1) % 3], mid = (t) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+        svg.line(o, ...A, ...mid(0.2)); svg.inductor(o, ...mid(0.2), ...mid(0.55), COLP[q]); svg.resistor(o, ...mid(0.55), ...mid(0.8), COLP[q]); svg.line(o, ...mid(0.8), ...B);
+        const [mx_, my_] = mid(0.5); svg.text(o, mx_ + (k === 1 ? 0 : 0), my_ + (k === 1 ? 16 : -14), `${q}상`, 11, COLP[q]);
+        svg.circle(o, ...A, 3.5, "#111");
+        svg.line(o, ...A, term[k][0] + 50, A[1], "#333", 1.6); svg.line(o, term[k][0] + 50, A[1], term[k][0] + 50, term[k][1]); svg.line(o, term[k][0] + 50, term[k][1], term[k][0] + 8, term[k][1]);
+        svg.circle(o, ...term[k], 6, "#fff"); svg.text(o, term[k][0], term[k][1] - 16, q, 12, COLP[q], "middle", "bold");
+        svg.text(o, term[k][0] + 50, term[k][1] + 16, `선전류 ${f1(st.is[k])}`, 11, "#d62828", "start");
+      });
+      svg.text(o, cx1, 268, `권선 전류 = 선전류/√3 (실효 ${iw.toFixed(1)} A)`, 11, "#555");
+    }
+    // 공극
+    svg.line(o, 420, 30, 420, 320, "#94a3b8", 1.5, "6 5"); svg.text(o, 420, 325, "공극 (자속으로만 연결)", 10, "#64748b");
+    // 회전자
+    const cx2 = 545, cy2 = 175, wound = v.rt === WOUND;
+    svg.text(o, cx2, 18, wound ? "회전자 권선 (Y 결선, 권선형)" : "회전자 (농형: 막대 + 단락환)", 13, "#1f2937", "middle", "bold");
+    const ends2 = ang.map((a) => [cx2 + 95 * Math.cos(a), cy2 - 95 * Math.sin(a)]);
+    PH.forEach((q, k) => {
+      const a = ang[k], p = (d) => [cx2 + d * Math.cos(a), cy2 - d * Math.sin(a)];
+      svg.line(o, cx2, cy2, ...p(16)); svg.inductor(o, ...p(16), ...p(52), COLP[q]); svg.resistor(o, ...p(52), ...p(84), COLP[q]); svg.line(o, ...p(84), ...ends2[k]);
+      svg.text(o, ...p(40).map((c, i) => c + (i === 0 ? (k === 0 ? 24 : 0) : (k === 0 ? 0 : 16))), `${q}r`, 11, COLP[q]);
+    });
+    svg.circle(o, cx2, cy2, 4, "#111");
+    const irs = PH.map((q, k) => `i${q}r ${f1(st.ir[k] * 1)}`);
+    if (wound) {
+      const xr = [700, 730, 760], rx = [894, 872, 850];       // 슬립링 3개, 외부 저항 3개
+      svg.rect(o, 680, 160, 110, 14, "#cbd5e1", "#64748b", 1, 2);
+      // 회전자 권선 끝 → 슬립링 (축 속으로)
+      const rt_ = [[[545, 80], [640, 80], [640, 290], [700, 290], [700, 201]], [[463, 222], [463, 312], [760, 312], [760, 201]], [[627, 222], [627, 300], [730, 300], [730, 201]]];
+      rt_.forEach((path, k) => svg.poly(o, path, COLP[PH[k]], 1.4));
+      PH.forEach((q, k) => {
+        const x = xr[k], y = 72 + 14 * k;
+        o.push(`<ellipse cx="${x}" cy="167" rx="7" ry="34" fill="#fde68a" stroke="#92400e" stroke-width="1.5"/>`);
+        svg.rect(o, x - 6, 116, 12, 14, "#475569", "#111", 1, 1);       // 브러시
+        svg.poly(o, [[x, 116], [x, y], [rx[k], y]], "#333", 1.3);
+        svg.resistor(o, rx[k], y, rx[k], 230, v.Rext > 0 ? "#7c3aed" : "#94a3b8");
+      });
+      svg.line(o, 850, 230, 894, 230, "#333", 1.3); svg.circle(o, 872, 230, 3.5, "#111");
+      svg.text(o, 735, 46, "슬립링 + 브러시", 11, "#92400e", "middle", "bold");
+      svg.text(o, 872, 255, `외부 저항 Rext = ${v.Rext.toFixed(2)} Ω`, 11, "#7c3aed", "middle", "bold");
+      svg.text(o, 872, 272, v.Rext > 0 ? "(속도 제어·기동 전류 제한)" : "(0 Ω = 단락: 농형과 같아짐)", 10, "#555");
+      irs.forEach((t, k) => svg.text(o, 432, 42 + 15 * k, t, 11, "#d62828", "start"));
+    } else {
+      o.push(`<circle cx="${cx2}" cy="${cy2}" r="95" fill="none" stroke="#b45309" stroke-width="5" stroke-opacity="0.55"/>`);
+      PH.forEach((q, k) => svg.circle(o, ...ends2[k], 4, "#b45309", "#b45309"));
+      svg.text(o, cx2 + 110, 60, "단락환 (End Ring)", 11, "#b45309", "start", "bold");
+      svg.text(o, 700, 150, "도체 끝이 단락환에 직접 붙어 있어", 11, "#333", "start"); svg.text(o, 700, 168, "밖으로 꺼낼 단자가 없음", 11, "#333", "start");
+      svg.text(o, 700, 186, "→ 외부 저항을 달 수 없음 (Rext = 0)", 11, "#333", "start");
+      svg.text(o, 700, 214, "등가회로에서는 3상 회전자 권선을", 11, "#555", "start"); svg.text(o, 700, 232, "단락한 것과 같게 취급", 11, "#555", "start");
+      irs.forEach((t, k) => svg.text(o, 432, 42 + 15 * k, t, 11, "#d62828", "start"));
+    }
+    return svg.done(o);
+  }
+  // 회전자 구조 그림 (슬라이드 8)
+  function cageSVG(sel) {
+    const o = svg.start(420, 230), rx = 22, ry = 70, x1 = 110, x2 = 320, cy = 110, n = 16, skew = 0.25;
+    svg.rect(o, 4, 4, 412, 222, sel ? "#fffbeb" : "#fff", sel ? "#d97706" : "#e5e7eb", sel ? 2.5 : 1, 10);
+    svg.line(o, 30, cy, 400, cy, "#94a3b8", 8);
+    for (let j = 0; j < n; j++) {
+      const a = 2 * Math.PI * j / n, b = a + skew, front = Math.cos(a) > -0.15;
+      const p1 = [x1 + rx * Math.cos(a), cy - ry * Math.sin(a)], p2 = [x2 + rx * Math.cos(b), cy - ry * Math.sin(b)];
+      svg.line(o, ...p1, ...p2, front ? "#b45309" : "#e7c9a3", front ? 3 : 2);
+    }
+    o.push(`<ellipse cx="${x1}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#92400e" stroke-width="7"/>`);
+    o.push(`<ellipse cx="${x2}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#92400e" stroke-width="7"/>`);
+    svg.text(o, x1, 198, "단락환", 11, "#92400e", "middle", "bold"); svg.text(o, x2, 198, "단락환", 11, "#92400e", "middle", "bold");
+    svg.text(o, 215, 22, "도체 막대 (약간 비스듬히, skew)", 11, "#b45309", "middle", "bold");
+    svg.text(o, 210, 216, "농형: 막대를 슬롯에 넣고 양 끝을 단락 — 간단·튼튼 (유도 전동기의 약 95 %)", 11, "#333");
+    return svg.done(o);
+  }
+  function woundSVG(sel, Rext) {
+    const o = svg.start(420, 230), cy = 105;
+    svg.rect(o, 4, 4, 412, 222, sel ? "#f5f3ff" : "#fff", sel ? "#7c3aed" : "#e5e7eb", sel ? 2.5 : 1, 10);
+    svg.line(o, 20, cy, 300, cy, "#94a3b8", 8);
+    svg.rect(o, 40, cy - 60, 130, 120, "#e5e7eb", "#64748b", 1.5, 8);
+    for (let k = 0; k < 7; k++) { const x = 52 + k * 17; o.push(`<path d="M${x},${cy - 58} q8,58 0,116" fill="none" stroke="${COL[k % 3]}" stroke-width="3"/>`); }
+    svg.text(o, 105, cy + 76, "회전자 철심 + 3상 분포권", 11, "#333", "middle", "bold");
+    const xr = [205, 230, 255];
+    xr.forEach((x, k) => { o.push(`<ellipse cx="${x}" cy="${cy}" rx="7" ry="26" fill="#fde68a" stroke="#92400e" stroke-width="1.5"/>`); svg.rect(o, x - 5, cy - 44, 10, 14, "#475569", "#111", 1, 1); svg.line(o, x, cy - 44, x, 30 + 8 * k, "#333", 1.3); svg.line(o, x, 30 + 8 * k, 330, 30 + 8 * k, "#333", 1.3); });
+    svg.line(o, 170, cy - 10, 205, cy - 10, "#7c3aed", 1.3); svg.text(o, 230, cy + 44, "슬립링 + 브러시", 11, "#92400e", "middle", "bold");
+    [0, 1, 2].forEach((k) => { const x = 340 + 18 * k; svg.line(o, 330, 30 + 8 * k, x, 30 + 8 * k, "#333", 1.3); svg.resistor(o, x, 30 + 8 * k, x, 150, Rext > 0 ? "#7c3aed" : "#94a3b8"); });
+    svg.line(o, 340, 150, 376, 150, "#333", 1.3);
+    svg.text(o, 360, 172, "외부 저항", 11, "#7c3aed", "middle", "bold");
+    svg.text(o, 210, 216, "권선형: 권선 끝을 슬립링으로 꺼내 외부 저항 연결 → 속도 제어·기동", 11, "#333");
+    return svg.done(o);
+  }
+  // 회전자 등가회로 변환 (슬라이드 18)
+  function rotorEqSVG(left, vals) {
+    const o = svg.start(380, 210), yT = 50, yB = 175, x0 = 50, x1 = 300;
+    svg.circle(o, x0, yT, 4); svg.circle(o, x0, yB, 4); svg.line(o, x0, yB, x1, yB);
+    svg.line(o, x0, yT, 140, yT); svg.inductor(o, 140, yT, 230, yT); svg.line(o, 230, yT, x1, yT); svg.resistor(o, x1, yT, x1, yB);
+    svg.arrow(o, x0, yB - 30, x0, yT + 30, "#2a9d8f"); svg.text(o, x0 - 8, (yT + yB) / 2, left ? "s·Er0" : "Er0", 13, "#2a9d8f", "end", "bold");
+    svg.text(o, 185, yT - 24, left ? "j s·Xlr (fr)" : "j Xlr (fs)", 12, "#333"); svg.text(o, x1 + 12, (yT + yB) / 2 - 10, left ? "Rr" : "Rr / s", 13, "#333", "start", "bold");
+    svg.text(o, x1 + 12, (yT + yB) / 2 + 10, vals.R, 11, "#555", "start");
+    svg.arrow(o, 95, yT - 12, 135, yT - 12); svg.text(o, 115, yT - 26, `Ir = ${vals.I}`, 12, "#d62828");
+    svg.text(o, 185, yB + 22, vals.f, 11, "#555");
+    return svg.done(o);
+  }
+
+  T.wiring = function (tab) {
+    tab.section((s) => {
+      s.note("교재 4.1.3 의 <b>Y 결선된 3상 권선형 유도 전동기</b> 모델입니다. 고정자 3상 권선(as·bs·cs)은 120° 간격, 회전자 3상 권선(ar·br·cr)은 회전자와 함께 θr 만큼 돌아갑니다. 회전자 종류를 바꿔 농형과 비교해 보세요.");
+      s.row(); s.radio("rt", "회전자 종류", [WOUND, CAGE], WOUND, { all: true }); s.radio("conn", "고정자 결선", ["Y 결선", "Δ 결선"], "Y 결선", { all: true });
+      s.slider("Rext", "외부 저항 Rext [Ω] (권선형만, 고정자 측 환산)", 0, 4, 0.05, 0, { all: true }); s.slider("sl", "슬립 s", 0.01, 1, 0.01, 0.05, { all: true });
+      s.end(); s.row(); const ts = s.slider("tw", "시각 (전원 전기각) [°]", 0, 1440, 2, 0, { wide: true });
+      const btn = el("button", { text: "▶ 재생", style: "padding:6px 14px;border:1px solid #d9534f;color:#d9534f;background:#fff;border-radius:8px;cursor:pointer;align-self:flex-end;margin-bottom:6px" }, s.cur);
+      let playing = false, last = 0;
+      const tick = (now) => { if (!playing) return; if (now - last > 30) { last = now; ts.value = (+ts.value + 4) % 1441; ts.dispatchEvent(new Event("input")); } requestAnimationFrame(tick); };
+      btn.onclick = () => { playing = !playing; btn.textContent = playing ? "⏸ 멈춤" : "▶ 재생"; if (playing) requestAnimationFrame(tick); };
+      s.end(); const [c0, c1] = s.cols([2, 3]); s.into(c0); s.html("<b>단면 (2극)</b>"); const cs = s.svg(340);
+      s.html('<div class="note">● 나오는 전류, × 들어가는 전류 (진할수록 큼) · 노란 표시 = 회전자 위치 θr<br><b style="color:#1d4ed8">Fs</b> 고정자 기자력, <b style="color:#d62828">Fr</b> 회전자 기자력, <b>Fm</b> 둘의 합 (자화)</div>');
+      s.into(c1); const p = s.plot(420); s.end();
+      s.html("<b>결선 회로도</b> (전류 값은 위 시각의 순시값)"); const cc = s.svg(340); const m = s.metrics(4);
+      s.on((v) => {
+        const st = wiringState(v, v.tw); cs.innerHTML = crossSVG(st, v); cc.innerHTML = wyeCircuitSVG(st, v);
+        const fr = st.s * 60, Y = v.conn === "Y 결선", VL = IM.V;
+        metric(m[0], "회전자 위치 θr · 회전자계", `${(M.deg(st.th) % 360).toFixed(0)}° · ${(v.tw % 360).toFixed(0)}°`, "회전자는 (1−s) 배 속도로 뒤처짐");
+        metric(m[1], "회전자 전류 주파수 fr = s·f", `${fr.toFixed(1)} Hz`, `실효 ${st.I2.toFixed(1)} A (고정자 환산)`);
+        metric(m[2], Y ? "Y: 권선 전압 = VL/√3" : "Δ: 권선 전압 = VL", `${(Y ? VL / Math.sqrt(3) : VL).toFixed(0)} V`, Y ? "권선 전류 = 선전류" : "권선 전류 = 선전류/√3");
+        metric(m[3], "선전류 · 토크", `${st.I1.toFixed(1)} A · ${st.r.T.toFixed(1)} N·m`, `회전자 저항 ${st.Rr.toFixed(2)} Ω`);
+        const ts_ = M.linspace(0, 1440, 361), tr2 = M.linspace(0, 720 / st.s, 361), lay = sub(2, 1, { titles: [`고정자 상전류 (60 Hz)`, `회전자 상전류 (${fr.toFixed(1)} Hz, 더 느림)`], ygap: 0.16 });
+        const tr = PH.map((q, k) => line(ts_.map((x) => x / 360 / 60 * 1000), ts_.map((x) => Math.SQRT2 * st.I1 * Math.cos(M.rad(x) + st.a1 - 2 * Math.PI * k / 3)), `i${q}s`, { color: COLP[q] }));
+        PH.forEach((q, k) => tr.push(line(tr2.map((x) => x / 360 / 60 * 1000), tr2.map((x) => Math.SQRT2 * st.I2 * Math.cos(st.s * M.rad(x) + st.a2 - 2 * Math.PI * k / 3)), `i${q}r`, { color: COLP[q], dash: "dot", n: 2 })));
+        const tnow = v.tw / 360 / 60 * 1000;
+        lay.shapes = [vline(tnow, 1, { color: "#111", dash: "solid", width: 1.5 }), vline(tnow, 2, { color: "#111", dash: "solid", width: 1.5 })];
+        Object.assign(lay.xaxis2, tx("시간 [ms]")); Object.assign(lay.yaxis, tx("[A]")); Object.assign(lay.yaxis2, tx("[A]"));
+        draw(p, tr, lay);
+      });
+    });
+    tab.section((s) => {
+      s.h("회전자 종류에 따른 토크–속도 (권선형은 외부 저항으로 곡선을 옮길 수 있음)");
+      const p = s.plot(300), sl = M.linspace(1, 0.002, 300), n = sl.map((x) => (1 - x) * 1800);
+      s.on((v) => {
+        const tr = [line(n, sl.map((x) => circuit(x, IM).T), "농형 / 권선형 Rext = 0", { color: "#b45309", width: 2.5 })];
+        if (v.rt === WOUND && v.Rext > 0) tr.push(line(n, sl.map((x) => circuit(x, Object.assign({}, IM, { Rr: IM.Rr + v.Rext })).T), `권선형 Rext = ${v.Rext.toFixed(2)} Ω`, { color: "#7c3aed", width: 2.5 }));
+        const Rr = IM.Rr + (v.rt === WOUND ? v.Rext : 0), T0 = circuit(Math.max(v.sl, 1e-3), Object.assign({}, IM, { Rr })).T;
+        tr.push(pts([(1 - v.sl) * 1800], [T0], "현재 슬립"));
+        draw(p, tr, { xaxis: tx("속도 [rpm]"), yaxis: tx("토크 [N·m]") });
+      });
+    });
+    tab.section((s) => {
+      s.h("회전자 구조 (교재 슬라이드: 농형 · 권선형)");
+      const [c0, c1] = s.cols([1, 1]); s.into(c0); const a = s.svg(230); s.into(c1); const b = s.svg(230);
+      s.on((v) => { a.innerHTML = cageSVG(v.rt === CAGE); b.innerHTML = woundSVG(v.rt === WOUND, v.Rext); });
+    });
+    tab.section((s) => {
+      s.h("회전자 권선의 등가회로: 회전자 주파수 fr 의 회로를 고정자 주파수 fs 의 회로로 바꾸기 (임피던스와 기전력을 s 로 나눔)");
+      s.row(); s.slider("aT", "권선비 a = Ns/Nr", 0.5, 4, 0.1, 2); s.end();
+      const [c0, c1] = s.cols([1, 1]); s.into(c0); s.html("<b>실제 회전자 회로 (주파수 fr = s·f)</b>"); const l = s.svg(210); s.into(c1); s.html("<b>s 로 나눈 회로 (주파수 fs = f)</b>"); const r = s.svg(210);
+      s.end(); const m = s.metrics(3);
+      s.on((v) => {
+        const st = wiringState(v, 0), a = v.aT, Rr = st.Rr / (a * a), Ir = st.I2 * a, Er0 = st.r.I2.mul(new C(st.Rr / st.s, IM.Xlr)).abs() / a;
+        l.innerHTML = rotorEqSVG(true, { I: `${Ir.toFixed(1)} A`, R: `${Rr.toFixed(3)} Ω`, f: `fr = ${(st.s * 60).toFixed(1)} Hz, sEr0 = ${(st.s * Er0).toFixed(1)} V` });
+        r.innerHTML = rotorEqSVG(false, { I: `${Ir.toFixed(1)} A`, R: `${(Rr / st.s).toFixed(3)} Ω`, f: `fs = 60 Hz, Er0 = ${Er0.toFixed(1)} V` });
+        metric(m[0], "두 회로의 전류 크기", `${Ir.toFixed(2)} A`, "같음 → 고정자 회로에 바로 연결 가능");
+        metric(m[1], "고정자 측 환산 (×a, ÷a)", `Ir′ = Ir/a = ${st.I2.toFixed(2)} A`, `Rr′ = a²Rr = ${st.Rr.toFixed(3)} Ω`);
+        metric(m[2], "Rr′/s 의 의미", `${(st.Rr / st.s).toFixed(2)} Ω`, "= Rr′ (동손) + Rr′(1−s)/s (기계적 출력)");
+      });
+    });
+  };
+
   T.emf = function (tab) {
     tab.section((s) => {
       s.row(); s.slider("Bmax", "최대 공극 자속 밀도 Bmax [T]", 0.3, 1.2, 0.05, 0.8); s.slider("lr", "철심 길이 l × 반지름 r [cm²]", 20, 400, 10, 120);
