@@ -77,3 +77,10 @@ def test_ch4_synchronous_and_winding():
     assert r[4] == pytest.approx(kd, rel=1e-9)
     tf, tr = ch4.sync_torque(0.7, 220, 260, 6, 4, 60 * math.pi)
     assert r[5] == pytest.approx([float(tf), float(tr)], rel=1e-9)
+
+
+def test_ch4_core_loss_branch_matches_python():
+    r = js("(() => { const r = L4.circuitRc(0.03, 400); return [r.I1.abs(), r.Pcore, r.Pag]; })()")
+    py = ch4.im_circuit(0.03, dict(ch4.IM, Rc=400.0))
+    assert r[0] == pytest.approx(abs(py["I1"]), rel=1e-9)
+    assert r[1] == pytest.approx(float(py["Pcore"]), rel=1e-9) and r[2] == pytest.approx(float(py["Pag"]), rel=1e-9)

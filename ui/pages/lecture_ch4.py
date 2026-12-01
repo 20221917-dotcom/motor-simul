@@ -5,7 +5,7 @@ import streamlit as st
 from ui import realtime
 from ui.pages.lecture_common import check, link, ref
 
-HEIGHTS = {"structure": 1275, "rotating": 1316, "wiring": 2210, "emf": 1043, "equivalent": 716, "characteristics": 1369, "rotor": 1173, "tests": 377, "speed": 2115, "synchronous": 1352}
+HEIGHTS = {"structure": 2483, "rotating": 1658, "wiring": 3184, "emf": 1043, "equivalent": 1695, "characteristics": 1664, "rotor": 1669, "tests": 1203, "speed": 2852, "synchronous": 2570}
 
 
 def _lab(tab):

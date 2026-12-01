@@ -129,9 +129,9 @@
   }
   function phasorFig(items) {
     const tr = [], ann = []; let lim = 1;
-    for (const [z, z0, name, col] of items) {
+    for (const [z, z0, name, col, sh] of items) {
       ann.push({ x: z.re, y: z.im, ax: z0.re, ay: z0.im, xref: "x", yref: "y", axref: "x", ayref: "y", showarrow: true, arrowhead: 2, arrowsize: 1.3, arrowwidth: 2.4, arrowcolor: col, text: "" });
-      ann.push({ x: z.re, y: z.im, text: `<b>${name}</b>`, showarrow: false, font: { color: col, size: 13 }, xshift: z.re >= z0.re ? 14 : -14, yshift: name.startsWith("I") ? -14 : 10 });
+      ann.push({ x: z.re, y: z.im, text: `<b>${name}</b>`, showarrow: false, font: { color: col, size: 13 }, xshift: sh ? sh[0] : z.re >= z0.re ? 14 : -14, yshift: sh ? sh[1] : name.startsWith("I") ? -14 : 10 });
       lim = Math.max(lim, z.abs(), z0.abs());
     }
     const xs = [0], ys = [0]; for (const [z, z0] of items) xs.push(z.re, z0.re), ys.push(z.im, z0.im);
@@ -477,7 +477,8 @@
         const phi = 2 * v.Bmax * v.lr * 1e-4, Kw = 0.92, E = 4.44 * v.fs * v.N * phi * Kw, th = M.linspace(0, 360, 361), t = M.linspace(0, 2 / v.fs, 300), tm = t.map((x) => x * 1000);
         const lay = sub(1, 3, { titles: ["공극 자속 밀도 B(θ) = Bmax cosθ", "a상 쇄교 자속 λa(t)", "유기 기전력 ea(t) = −dλa/dt"] });
         Object.assign(lay.xaxis, tx("θ [°]")); Object.assign(lay.xaxis2, tx("시간 [ms]")); Object.assign(lay.xaxis3, tx("시간 [ms]"));
-        const tr = [line(th, th.map((d) => v.Bmax * Math.cos(M.rad(d))), "B(θ)"), line(tm, t.map((x) => v.N * phi * Kw * Math.cos(2 * Math.PI * v.fs * x)), "λa", { n: 2, color: "#7c3aed" })];
+        const pa = M.linspace(0, 90, 46), pb = M.linspace(270, 360, 46), fillo = { fill: "tozeroy", fillcolor: "rgba(29,78,216,0.18)", color: "rgba(29,78,216,0.0)", legend: false };
+        const tr = [line(pa, pa.map((d) => v.Bmax * Math.cos(M.rad(d))), "", fillo), line(pb, pb.map((d) => v.Bmax * Math.cos(M.rad(d))), "", fillo), line(th, th.map((d) => v.Bmax * Math.cos(M.rad(d))), "B(θ) (색칠 = 한 극의 자속 φ)"), line(tm, t.map((x) => v.N * phi * Kw * Math.cos(2 * Math.PI * v.fs * x)), "λa", { n: 2, color: "#7c3aed" })];
         PH.forEach((q, k) => tr.push(line(tm, t.map((x) => E * Math.SQRT2 * Math.sin(2 * Math.PI * v.fs * x - 2 * Math.PI * k / 3)), `e${q}`, { n: 3, color: COLP[q] })));
         draw(p, tr, lay);
         metric(m[0], "극당 자속 φ = 2·Bmax·l·r", `${(phi * 1000).toFixed(2)} mWb`); metric(m[1], "유기 기전력 실효값 E = 4.44 f N φ Kw", `${E.toFixed(1)} V`, `권선 계수 Kw = ${Kw}`);
@@ -502,7 +503,7 @@
   T.equivalent = function (tab) {
     tab.section((s) => imControls(s));
     tab.section((s) => {
-      const [c0, c1] = s.cols([1, 2]); s.into(c0); s.slider("nr", "회전 속도 [% 동기 속도]", 0, 100, 0.25, 97); const m = s.metrics(4); s.into(c1); const box = s.svg(220);
+      const [c0, c1] = s.cols([1, 2]); s.into(c0); s.slider("nr", "회전 속도 [% 동기 속도]", 0, 100, 0.25, 97, { all: true }); const m = s.metrics(4); s.into(c1); const box = s.svg(220);
       s.end(); const p = s.plot(320);
       s.on((v) => {
         const Mo = imP(v), ns = 120 * Mo.f / Mo.P, sl = Math.max(1 - v.nr / 100, 1e-4), r = circuit(sl, Mo);
@@ -559,7 +560,7 @@
     });
     tab.section((s) => {
       s.h("교재 예제 1 (5 HP, 220 V, 60 Hz, 1750 r/min, 4극, 역률 0.85, 효율 90 %) · 예제 2 (팬 부하 TL = 0.1ωm, Rr = 0.379 Ω)");
-      s.row(); s.num("hp", "출력 [HP]", 0.5, 100, 0.5, 5); s.num("VL", "선간 전압 [V]", 100, 1000, 10, 220); s.num("nrt", "정격 속도 [r/min]", 100, 3600, 10, 1750); s.num("pf", "역률", 0.5, 1, 0.01, 0.85); s.num("Rr2", "예제 2: Rr [Ω]", 0.05, 5, 0.001, 0.379);
+      s.row(); s.num("hp", "출력 [HP]", 0.5, 100, 0.5, 5, { all: true }); s.num("VL", "선간 전압 [V]", 100, 1000, 10, 220, { all: true }); s.num("nrt", "정격 속도 [r/min]", 100, 3600, 10, 1750, { all: true }); s.num("pf", "역률", 0.5, 1, 0.01, 0.85, { all: true }); s.num("Rr2", "예제 2: Rr [Ω]", 0.05, 5, 0.001, 0.379);
       s.end(); const tb = s.table(), nt = s.note();
       s.on((v) => {
         const Pm = v.hp * 746, Ir = Pm / (Math.sqrt(3) * v.VL * v.pf * 0.9), ns1 = 1800, s1 = (ns1 - v.nrt) / ns1;
@@ -605,10 +606,10 @@
     const meas = runTests();
     tab.section((s) => {
       s.note("기준 전동기(파라미터를 알고 있는 전동기)로 세 가지 시험을 <b>가상으로</b> 해서 측정값을 만들고, 교재 방법으로 등가회로 정수를 다시 구합니다. 측정값을 직접 바꿔 넣어 볼 수도 있습니다.");
-      s.row(); s.num("R_ll", "① 단자 사이 직류 저항 [Ω]", 0.01, 20, 0.01, +meas.R_ll.toFixed(3));
-      s.num("V_nl", "② 무부하: 선간 전압 [V]", 10, 1000, 1, +meas.V_nl.toFixed(1)); s.num("I_nl", "② 무부하: 상전류 [A]", 0.1, 100, 0.01, +meas.I_nl.toFixed(3)); s.num("P_nl", "② 무부하: 3상 입력 전력 [W]", 0, 10000, 1, +meas.P_nl.toFixed(1));
-      s.end(); s.row(); s.num("V_bl", "③ 구속: 선간 전압 [V]", 1, 1000, 0.5, +meas.V_bl.toFixed(2)); s.num("I_bl", "③ 구속: 상전류 [A]", 0.1, 200, 0.1, +meas.I_bl.toFixed(2));
-      s.num("P_bl", "③ 구속: 3상 입력 전력 [W]", 1, 50000, 1, +meas.P_bl.toFixed(1)); s.slider("split", "Xls : Xlr′ 분배 (Xls 비율, NEMA A·D 0.5, B 0.4, C 0.3)", 0.3, 0.7, 0.05, 0.5);
+      s.row(); s.num("R_ll", "① 단자 사이 직류 저항 [Ω]", 0.01, 20, 0.01, +meas.R_ll.toFixed(3), { all: true });
+      s.num("V_nl", "② 무부하: 선간 전압 [V]", 10, 1000, 1, +meas.V_nl.toFixed(1), { all: true }); s.num("I_nl", "② 무부하: 상전류 [A]", 0.1, 100, 0.01, +meas.I_nl.toFixed(3), { all: true }); s.num("P_nl", "② 무부하: 3상 입력 전력 [W]", 0, 10000, 1, +meas.P_nl.toFixed(1), { all: true });
+      s.end(); s.row(); s.num("V_bl", "③ 구속: 선간 전압 [V]", 1, 1000, 0.5, +meas.V_bl.toFixed(2), { all: true }); s.num("I_bl", "③ 구속: 상전류 [A]", 0.1, 200, 0.1, +meas.I_bl.toFixed(2), { all: true });
+      s.num("P_bl", "③ 구속: 3상 입력 전력 [W]", 1, 50000, 1, +meas.P_bl.toFixed(1), { all: true }); s.slider("split", "Xls : Xlr′ 분배 (Xls 비율, NEMA A·D 0.5, B 0.4, C 0.3)", 0.3, 0.7, 0.05, 0.5);
       s.end(); const tb = s.table();
       s.on((v) => {
         const e = estimate(v, v.split), keys = [["Rs", "Rs [Ω]"], ["Rr", "Rr′ [Ω]"], ["Xls", "Xls [Ω]"], ["Xlr", "Xlr′ [Ω]"], ["Xm", "Xm [Ω]"]];
@@ -651,7 +652,7 @@
     });
     tab.section((s) => {
       s.h("일정 V/f + 슬립 주파수 조절 폐루프 속도 제어 (fs* = fm + fr*)");
-      s.row(); s.slider("nref", "속도 지령 [rpm]", 200, 1700, 50, 1200); s.slider("TLc", "2 s 에 거는 부하 [N·m]", 0, 80, 5, 40); s.slider("frm", "슬립 주파수 제한 [Hz]", 0.5, 5, 0.5, 3);
+      s.row(); s.slider("nref", "속도 지령 [rpm]", 200, 1700, 50, 1200, { all: true }); s.slider("TLc", "2 s 에 거는 부하 [N·m]", 0, 80, 5, 40, { all: true }); s.slider("frm", "슬립 주파수 제한 [Hz]", 0.5, 5, 0.5, 3, { all: true });
       s.end(); const p = s.plot(320); s.note("속도가 지령보다 낮으면 슬립 주파수를 키워 토크를 늘리고(제한값까지), 높으면 줄임 → 운전점이 토크 곡선을 갈아타며 이동 (교재 그림 4.45).");
       s.on((v) => {
         const r = vfClosed(v.nref, v.TLc, v.frm, v.bst), lay = sub(1, 3, { titles: ["속도 [rpm]", "주파수 fs, 슬립 주파수 fr [Hz]", "토크 [N·m]"] });
@@ -714,7 +715,452 @@
     });
   };
 
-  const api = Object.assign(T, { _calc: { IM, circuit, maxTorque, opPoints, doubleCage, nema, deepBar, runTests, estimate, regions, vfClosed, syncPhasor, syncTorque, mmf, windingMMF } });
+  // ================================================================ 4장 슬라이드 그림 보강
+  const extend = (name, before, after) => { const f = T[name]; T[name] = function (tab) { if (before) before(tab); f(tab); if (after) after(tab); }; };
+  const playBtn = (s, slider, step, max) => {
+    const btn = el("button", { text: "▶ 재생", style: "padding:6px 14px;border:1px solid #d9534f;color:#d9534f;background:#fff;border-radius:8px;cursor:pointer;align-self:flex-end;margin-bottom:6px" }, s.cur);
+    let playing = false, last = 0;
+    const tick = (now) => { if (!playing) return; if (now - last > 30) { last = now; slider.value = ((+slider.value + step) % (max + step)); slider.dispatchEvent(new Event("input")); } requestAnimationFrame(tick); };
+    btn.onclick = () => { playing = !playing; btn.textContent = playing ? "⏸ 멈춤" : "▶ 재생"; if (playing) requestAnimationFrame(tick); };
+    return btn;
+  };
+  const curCol = (i, mx) => { const a = Math.min(Math.abs(i) / (mx || 1), 1); return i >= 0 ? `rgba(214,40,40,${0.15 + 0.85 * a})` : `rgba(29,78,216,${0.15 + 0.85 * a})`; };
+
+  // ---------------------------------------------------------------- 농형 · 권선형 연결 구조 (전개도)
+  function cageLadderSVG(P, alpha, N = 24) {
+    const W = 900, H = 300, o = svg.start(W, H), x0 = 50, x1 = 850, yT = 70, yB = 230, dx = (x1 - x0) / N;
+    const xs = M.range(N, (j) => x0 + dx * (j + 0.5)), ib = M.range(N, (j) => Math.cos(P / 2 * 2 * Math.PI * j / N - alpha));
+    const S = []; let acc = 0; for (let j = 0; j < N; j++) { acc += ib[j]; S.push(acc); } const mS = M.mean(S), ring = S.map((x) => x - mS), mr = Math.max(M.max(ring.map(Math.abs)), 1e-9);
+    svg.text(o, W / 2, 16, "농형 회전자 펼친 그림: 막대(세로) 양 끝이 단락환(가로)에 모두 붙어 있음 — 왼쪽 끝과 오른쪽 끝은 실제로 이어진 원통", 12, "#333", "middle", "bold");
+    // 단락환
+    for (let j = 0; j < N; j++) {
+      const xa = xs[j], xb = j < N - 1 ? xs[j + 1] : x1 + 10, w = 2 + 9 * Math.abs(ring[j]) / mr, col = "#92400e";
+      svg.line(o, xa, yT, xb, yT, col, w); svg.line(o, xa, yB, xb, yB, col, w);
+      if (Math.abs(ring[j]) / mr > 0.25 && j < N - 1) {
+        const xm = (xa + xb) / 2, d = ring[j] > 0 ? 1 : -1;
+        svg.arrow(o, xm - 7 * d, yT - 14, xm + 7 * d, yT - 14, "#92400e", 1.6); svg.arrow(o, xm + 7 * d, yB + 14, xm - 7 * d, yB + 14, "#92400e", 1.6);
+      }
+    }
+    svg.line(o, x0 - 10, yT, xs[0], yT, "#92400e", 2); svg.line(o, x0 - 10, yB, xs[0], yB, "#92400e", 2);
+    svg.text(o, x0 - 14, yT, "단락환", 11, "#92400e", "end", "bold"); svg.text(o, x0 - 14, yB, "단락환", 11, "#92400e", "end", "bold");
+    // 막대
+    xs.forEach((x, j) => {
+      svg.line(o, x, yT, x, yB, curCol(ib[j], 1), 7);
+      if (Math.abs(ib[j]) > 0.2) { const L = 30 * Math.abs(ib[j]), yc = (yT + yB) / 2; if (ib[j] > 0) svg.arrow(o, x + 12, yc + L / 2, x + 12, yc - L / 2, "#d62828", 1.8); else svg.arrow(o, x + 12, yc - L / 2, x + 12, yc + L / 2, "#1d4ed8", 1.8); }
+    });
+    svg.text(o, W / 2, 268, `막대 ${N}개가 각자 하나의 '상' — 전류 분포가 고정자 자계를 따라 저절로 ${P}극 모양이 됨 (빨강 ↑, 파랑 ↓, 굵기·진하기 = 크기)`, 11, "#333");
+    svg.text(o, W / 2, 288, "위로 흐른 막대 전류는 단락환을 따라 옆으로 가서 아래로 흐르는 막대로 돌아옴 → 회로가 회전자 안에서 닫힘 (밖으로 나오는 단자 없음)", 11, "#555");
+    return svg.done(o);
+  }
+  function woundDevSVG(alpha, Pst) {
+    const W = 900, H = 330, o = svg.start(W, H), xs = M.range(12, (k) => 70 + 56 * k), yT = 80, yB = 190;
+    const belt = ["a", "a", "c′", "c′", "b", "b", "a′", "a′", "c", "c", "b′", "b′"], ph = (b) => "abc".indexOf(b[0]), sg = (b) => (b.length > 1 ? -1 : 1);
+    const ir = [0, 1, 2].map((k) => Math.cos(alpha - 2 * Math.PI * k / 3));
+    svg.text(o, W / 2, 16, "권선형 회전자 펼친 그림 (2극, 12슬롯, 상마다 코일 2개 직렬) — 권선 끝을 꺼내 Y 결선 + 슬립링", 12, "#333", "middle", "bold");
+    svg.text(o, 20, 318, "선 색 = 상 (빨강 a, 초록 b, 파랑 c), 검은 화살표 = 전류 방향·크기, ′ = 코일의 돌아오는 쪽", 11, "#555", "start");
+    const coils = { a: [[0, 6], [1, 7]], b: [[4, 10], [5, 11]], c: [[2, 8], [3, 9]] };
+    ["a", "b", "c"].forEach((q, k) => {
+      const col = COLP[q], lvl = yT - 14 - 13 * k;
+      for (const [s1, s2] of coils[q]) svg.poly(o, [[xs[s1], yT], [xs[s1], lvl], [xs[s2], lvl], [xs[s2], yT]], col, 1.6);
+      const [c1, c2] = coils[q], yl = yB + 14 + 9 * k;           // 코일 1 끝 → 코일 2 시작
+      svg.poly(o, [[xs[c1[1]], yB], [xs[c1[1]], yl], [xs[c2[0]], yl], [xs[c2[0]], yB]], col, 1.6);
+      const ys = yB + 48 + 14 * k; svg.poly(o, [[xs[c1[0]], yB], [xs[c1[0]], ys], [760 + 26 * k, ys], [760 + 26 * k, 128]], col, 1.6);   // 시작 → 슬립링
+      svg.poly(o, [[xs[c2[1]], yB], [xs[c2[1]], 300], [xs[c2[1]] + 1, 300]], col, 1.6);                                                // 끝 → 중성점
+    });
+    svg.line(o, Math.min(...[7, 11, 9].map((k) => xs[k])) - 4, 300, Math.max(...[7, 11, 9].map((k) => xs[k])) + 4, 300, "#111", 3);
+    svg.text(o, xs[9] + 120, 300, "← Y 결선 중성점 (회전자 안에서 묶음)", 11, "#111", "start", "bold");
+    xs.forEach((x, k) => {
+      const b = belt[k], i = sg(b) * ir[ph(b)];
+      svg.line(o, x, yT, x, yB, COLP[b[0]], 6);
+      svg.text(o, x - 13, (yT + yB) / 2, b, 13, COLP[b[0]], "end", "bold");
+      if (Math.abs(i) > 0.2) { const L = 30 * Math.abs(i), yc = (yT + yB) / 2; if (i > 0) svg.arrow(o, x + 11, yc + L / 2, x + 11, yc - L / 2, "#111", 1.8); else svg.arrow(o, x + 11, yc - L / 2, x + 11, yc + L / 2, "#111", 1.8); }
+    });
+    ["a", "b", "c"].forEach((q, k) => { const x = 760 + 26 * k; o.push(`<ellipse cx="${x}" cy="112" rx="8" ry="18" fill="#fde68a" stroke="#92400e" stroke-width="1.5"/>`); svg.rect(o, x - 5, 80, 10, 12, "#475569", "#111", 1, 1); svg.line(o, x, 80, x, 50 - 0 * k, "#333", 1.3); });
+    svg.line(o, 760, 50, 812, 50, "#333", 1.3); svg.text(o, 786, 40, "브러시 → 외부 저항", 11, "#7c3aed", "middle", "bold"); svg.text(o, 786, 145, "슬립링", 11, "#92400e", "middle", "bold");
+    if (Pst !== 2) svg.text(o, W / 2, 48, `⚠ 고정자를 ${Pst}극으로 바꾸면 2극으로 감은 회전자 권선은 맞지 않음 → 권선형은 고정자와 같은 극수로 감아야 함`, 12, "#d62828", "middle", "bold");
+    return svg.done(o);
+  }
+  extend("wiring", null, (tab) => {
+    tab.section((s) => {
+      s.h("권선형과 농형의 연결 구조 차이 (회전자를 펼쳐서 본 그림)");
+      s.row(); s.select("Pc", "고정자 극수 P", [2, 4], 2); const ts = s.slider("tc", "시각 (회전자 전류 전기각) [°]", 0, 360, 3, 0); playBtn(s, ts, 6, 360); s.end();
+      const a = s.svg(300), b = s.svg(330), tb = s.table();
+      s.on((v) => {
+        const al = M.rad(v.tc); a.innerHTML = cageLadderSVG(+v.Pc, al); b.innerHTML = woundDevSVG(al, +v.Pc);
+        table(tb, ["", "권선형 (Wound-Rotor)", "농형 (Squirrel-Cage)"], [
+          ["회전자 도체", "절연 전선을 여러 번 감은 3상 분포권 (상마다 여러 턴)", "구리·알루미늄 막대 (막대 하나 = 1턴), 절연 없음"],
+          ["상과 극수", "3상, 고정자와 같은 극수로 감아야 함", "막대 수만큼의 상 — 극수는 고정자를 저절로 따라감 (위 P 를 바꿔 보세요)"],
+          ["회로를 닫는 곳", "회전자 안에서 Y 결선 → 세 끝을 슬립링·브러시로 꺼내 <b>밖에서</b> 외부 저항 또는 단락", "막대 양 끝을 단락환으로 <b>안에서</b> 바로 단락"],
+          ["외부 회로 연결", "가능: 외부 저항으로 기동 전류↓·기동 토크↑, 속도 제어, 슬립 전력 회수", "불가: 회전자 저항은 설계 때 고정 (심구형·2중 농형으로 보완)"],
+          ["등가회로", "Rr′ → Rr′ + Rext′ (외부 저항이 회전자 저항에 직렬로 더해짐)", "Rr′ 고정 (Rext = 0 인 권선형과 같음)"],
+          ["구조·정비", "복잡·고가, 브러시·슬립링 마모 → 정비 필요", "간단·튼튼·저가, 정비 거의 없음 (유도 전동기의 약 95 %)"],
+        ]);
+      });
+    });
+  });
+
+  // ---------------------------------------------------------------- 4.1.1 구조 (슬라이드 5, 6, 7)
+  const PARTS = { "고정자 철심": "얇은 규소 강판을 쌓은 원통, 안쪽 슬롯에 3상 권선", "고정자 권선": "3상 분포권, 끝부분(코일 엔드)이 철심 밖으로 나옴", "회전자": "농형 막대 또는 권선형 권선이 들어 있는 철심", "축": "회전자를 지지하고 부하로 토크 전달", "베어링": "축을 프레임(엔드 브래킷)에 지지", "프레임": "고정자를 고정, 바깥 냉각 핀으로 열 방출", "냉각 팬": "축에 달려 같이 돌며 바람을 불어 냉각", "단자함": "3상 전원 연결, Y·Δ 결선을 바꾸는 곳", "공극": "고정자와 회전자 사이 좁은 틈 (일정한 폭)" };
+  function cutawaySVG(sel) {
+    const o = svg.start(760, 330), hi = (k, c) => (sel === k ? "#fde047" : c), cy = 170;
+    svg.rect(o, 120, 60, 470, 220, hi("프레임", "#e5e7eb"), "#64748b", 2, 10);
+    for (let k = 0; k < 9; k++) svg.line(o, 150 + 50 * k, 52, 150 + 50 * k, 60, "#94a3b8", 4);
+    svg.rect(o, 255, 30, 90, 30, hi("단자함", "#cbd5e1"), "#475569", 1.5, 4);
+    svg.rect(o, 200, 72, 300, 50, hi("고정자 철심", "#9ca3af"), "#4b5563", 1.5, 2); svg.rect(o, 200, 218, 300, 50, hi("고정자 철심", "#9ca3af"), "#4b5563", 1.5, 2);
+    for (let k = 0; k < 15; k++) { svg.line(o, 205 + 20 * k, 72, 205 + 20 * k, 122, "#6b7280", 0.6); svg.line(o, 205 + 20 * k, 218, 205 + 20 * k, 268, "#6b7280", 0.6); }
+    [[170, 80], [500, 80], [170, 226], [500, 226]].forEach(([x, y]) => svg.rect(o, x, y, 30, 36, hi("고정자 권선", "#ea580c"), "#9a3412", 1.5, 12));
+    svg.rect(o, 205, 128, 290, 84, hi("회전자", "#cbd5e1"), "#475569", 1.5, 3);
+    for (let k = 0; k < 12; k++) svg.line(o, 215 + 24 * k, 130, 225 + 24 * k, 210, "#b45309", 2);
+    svg.rect(o, 200, 122, 300, 6, hi("공극", "#fff"), "none", 0, 0); svg.rect(o, 200, 212, 300, 6, hi("공극", "#fff"), "none", 0, 0);
+    svg.rect(o, 40, cy - 9, 640, 18, hi("축", "#94a3b8"), "#475569", 1.5, 3);
+    [[140, cy], [560, cy]].forEach(([x]) => svg.rect(o, x - 12, cy - 22, 24, 44, hi("베어링", "#64748b"), "#111", 1.5, 4));
+    for (let k = -2; k <= 2; k++) svg.line(o, 625, cy + 14 * k, 655, cy + 14 * k + 6, hi("냉각 팬", "#16a34a"), 4);
+    const lab = [["프레임", 600, 70, 700, 40], ["단자함", 300, 30, 300, 12], ["고정자 철심", 350, 95, 460, 20], ["고정자 권선", 185, 90, 90, 40], ["회전자", 350, 190, 350, 300], ["공극", 480, 215, 650, 300], ["축", 60, cy, 40, 120], ["베어링", 140, cy + 22, 120, 310], ["냉각 팬", 640, cy + 30, 720, 250]];
+    for (const [k, x, y, lx, ly] of lab) { svg.line(o, x, y, lx, ly, sel === k ? "#d97706" : "#94a3b8", 1); svg.text(o, lx, ly + (ly > y ? 10 : -8), k, 12, sel === k ? "#b45309" : "#333", "middle", sel === k ? "bold" : "normal"); }
+    return svg.done(o);
+  }
+  function eddySVG(n) {
+    const o = svg.start(640, 240), box = (x, nn, title) => {
+      svg.text(o, x + 110, 18, title, 12, "#333", "middle", "bold");
+      const h = 170 / nn;
+      for (let k = 0; k < nn; k++) {
+        svg.rect(o, x, 35 + k * h, 220, h - (nn > 1 ? 3 : 0), "#e5e7eb", "#64748b", 1, 1);
+        const ry = Math.max((h - 6) / 2 - 3, 1.5); o.push(`<ellipse cx="${x + 110}" cy="${35 + k * h + (h - 3) / 2}" rx="90" ry="${ry}" fill="none" stroke="#d62828" stroke-width="${nn > 1 ? 1.2 : 2.5}" stroke-dasharray="5 3"/>`);
+      }
+      for (let k = 0; k < 4; k++) { const xx = x + 35 + 50 * k; svg.circle(o, xx, 225, 6, "#fff", "#1d4ed8", 1.5); svg.circle(o, xx, 225, 1.8, "#1d4ed8", "#1d4ed8", 1); }
+    };
+    box(20, 1, "통짜 철심: 와전류가 크게 한 바퀴"); box(390, n, `성층 철심 (${n}장, 사이 절연): 작은 고리로 쪼개짐`);
+    svg.text(o, 320, 236, "● 시변 자속 (종이에서 나오는 방향)", 10, "#1d4ed8");
+    return svg.done(o);
+  }
+  function slotSVG(q, sel) {
+    const o = svg.start(340, 340), cx0 = 170, cy0 = 170, Ns = 6 * q, order = ["a", "c′", "b", "a′", "c", "b′"];
+    svg.circle(o, cx0, cy0, 160, "#eef1f6", "#94a3b8", 1.5); svg.circle(o, cx0, cy0, 112, "#fff", "#94a3b8", 1.5); svg.circle(o, cx0, cy0, 96, "#f1f5f9", "#64748b", 1);
+    for (let k = 0; k < Ns; k++) {
+      const a = Math.PI / 2 - 2 * Math.PI * (k + 0.5) / Ns + Math.PI / 6, b = order[Math.floor(k / q)], c = COLP[b[0]], x = cx0 + 128 * Math.cos(a), y = cy0 - 128 * Math.sin(a);
+      const on = sel === "3상 모두" || sel[0] === b[0];
+      o.push(`<circle cx="${x}" cy="${y}" r="${Math.min(10, 300 / Ns)}" fill="${on ? c : "#e5e7eb"}" fill-opacity="${on ? 0.8 : 1}" stroke="#475569" stroke-width="1"/>`);
+      if (on) { if (b.length > 1) { const d = 3.5; svg.line(o, x - d, y - d, x + d, y + d, "#fff", 1.6); svg.line(o, x - d, y + d, x + d, y - d, "#fff", 1.6); } else svg.circle(o, x, y, 2.2, "#fff", "#fff", 1); }
+    }
+    svg.text(o, cx0, cy0 - 14, `슬롯 ${Ns}개`, 12, "#333", "middle", "bold"); svg.text(o, cx0, cy0 + 4, `매극 매상 q = ${q}`, 11, "#555");
+    svg.text(o, cx0, cy0 + 24, "빨강 a · 초록 b · 파랑 c", 10, "#555");
+    return svg.done(o);
+  }
+  extend("structure", (tab) => {
+    tab.section((s) => {
+      s.h("유도 전동기의 구조 (단면) — 부품을 골라 위치를 확인");
+      const [c0, c1] = s.cols([3, 1]); s.into(c0); const g = s.svg(330); s.into(c1); s.radio("part", "부품", Object.keys(PARTS), "고정자 철심"); const nt = s.note();
+      s.on((v) => { g.innerHTML = cutawaySVG(v.part); nt.innerHTML = `<b>${v.part}</b>: ${PARTS[v.part]}`; });
+    });
+  }, (tab) => {
+    tab.section((s) => {
+      s.h("와전류 손실 줄이기: 얇은 강판을 절연해 쌓기 (성층 철심)");
+      s.row(); s.slider("nsh", "강판 장 수 (같은 전체 두께)", 1, 10, 1, 5); s.end(); const g = s.svg(240), m = s.metrics(2);
+      s.on((v) => { g.innerHTML = eddySVG(v.nsh); metric(m[0], "강판 두께", `1/${v.nsh} 배`); metric(m[1], "와전류 손실 (∝ 두께²)", `${(100 / v.nsh ** 2).toFixed(1)} %`, "통짜 철심 = 100 %"); });
+    });
+    tab.section((s) => {
+      s.h("고정자 슬롯에 3상 권선 배치 (분포권, 2극) — 120° 간격으로 a·b·c 상 띠가 반복");
+      const [c0, c1] = s.cols([1, 2]); s.into(c0); s.options("q2", "매극 매상 슬롯 수 q", [1, 2, 3, 4], 2); s.radio("ph2", "보기", ["3상 모두", "a상만", "b상만", "c상만"], "3상 모두");
+      s.note("● 나오는 전류, × 들어가는 전류. a 와 a′ 는 같은 코일의 가는 쪽·오는 쪽 (180° 떨어짐). 고압은 Y 결선, 저압은 Δ 결선을 주로 씀."); s.into(c1); const g = s.svg(340);
+      s.on((v) => { g.innerHTML = slotSVG(v.q2, v.ph2); });
+    });
+  });
+
+  // ---------------------------------------------------------------- 4.1.2 시각별 자극 위치 (슬라이드 11)
+  function poleSVG(P, wt) {
+    const o = svg.start(200, 200), cx0 = 100, cy0 = 100, n = 72, pp = P / 2;
+    svg.circle(o, cx0, cy0, 92, "#eef1f6", "#94a3b8", 1);
+    for (let k = 0; k < n; k++) {
+      const a0 = 2 * Math.PI * k / n, a1 = 2 * Math.PI * (k + 1) / n, F = Math.cos(pp * (a0 + a1) / 2 - wt);
+      const col = F >= 0 ? `rgba(214,40,40,${Math.abs(F)})` : `rgba(29,78,216,${Math.abs(F)})`, r0 = 66, r1 = 80, p = (r, a) => `${cx0 + r * Math.cos(a)},${cy0 - r * Math.sin(a)}`;
+      o.push(`<polygon points="${p(r0, a0)} ${p(r1, a0)} ${p(r1, a1)} ${p(r0, a1)}" fill="${col}" stroke="none"/>`);
+    }
+    svg.circle(o, cx0, cy0, 60, "#fff", "#64748b", 1);
+    for (let k = 0; k < P; k++) { const a = (wt + Math.PI * k) / pp, x = cx0 + 45 * Math.cos(a), y = cy0 - 45 * Math.sin(a); svg.text(o, x, y, k % 2 ? "S" : "N", 16, k % 2 ? "#1d4ed8" : "#d62828", "middle", "bold"); }
+    const a = wt / pp; svg.arrow(o, cx0, cy0, cx0 + 34 * Math.cos(a), cy0 - 34 * Math.sin(a), "#111", 2.4);
+    return svg.done(o);
+  }
+  extend("rotating", null, (tab) => {
+    tab.section((s) => {
+      s.h("시각 t0 → t3 의 자극 위치: 전원 1주기에 2극은 한 바퀴, 4극은 반 바퀴 (빨강 N, 파랑 S)");
+      s.row(); s.select("Ps", "극수", [2, 4, 6], 2); s.end(); const [a, b, c, d] = s.cols([1, 1, 1, 1]).map((col) => { s.into(col); const h = s.html(""); const g = s.svg(200); return [h, g]; });
+      s.end(); const nt = s.note();
+      s.on((v) => { [a, b, c, d].forEach(([h, g], k) => { h.innerHTML = `<b>t${k}: ωt = ${90 * k}°</b>`; g.innerHTML = poleSVG(+v.Ps, M.rad(90 * k)); });
+        nt.innerHTML = `ωt 가 90° 갈 때 자극은 기계각 ${(180 / v.Ps).toFixed(1)}° 돎 → 기계각 θm = (2/P)·전기각, 동기 속도 ${(120 * 60 / v.Ps).toFixed(0)} rpm (60 Hz)`; });
+    });
+  });
+
+  // ---------------------------------------------------------------- 4.1.3 등가회로: 철손 저항·여자 전류 (슬라이드 14), 전력 흐름 (21, 27)
+  function circuitRc(s, Rc) {
+    const Vph = IM.V / Math.sqrt(3), Zs = new C(IM.Rs, IM.Xls), Zr = new C(IM.Rr / s, IM.Xlr), Zm = Rc > 0 ? new C(Rc).mul(new C(0, IM.Xm)).div(new C(Rc, IM.Xm)) : new C(0, IM.Xm);
+    const Zp = Zm.mul(Zr).div(Zm.add(Zr)), I1 = new C(Vph).div(Zs.add(Zp)), E1 = I1.mul(Zp), I2 = E1.div(Zr), Ic = Rc > 0 ? E1.scale(1 / Rc) : new C(0), Im = E1.div(new C(0, IM.Xm));
+    const Pin = 3 * Vph * I1.re, Pcu1 = 3 * I1.abs() ** 2 * IM.Rs, Pcore = Rc > 0 ? 3 * E1.abs() ** 2 / Rc : 0, Pag = 3 * I2.abs() ** 2 * IM.Rr / s, Pcu2 = s * Pag, Pm = (1 - s) * Pag;
+    return { I1, I2, E1, Ic, Im, Iphi: Ic.add(Im), Pin, Pcu1, Pcore, Pag, Pcu2, Pm };
+  }
+  function statorEqSVG(r, Rc) {
+    const o = svg.start(560, 210), yT = 50, yB = 180, f = (z) => `${z.abs().toFixed(2)} A`;
+    svg.circle(o, 25, yT, 4); svg.circle(o, 25, yB, 4); svg.text(o, 18, (yT + yB) / 2, "Vs", 13, "#222", "end");
+    svg.line(o, 29, yT, 50, yT); svg.resistor(o, 50, yT, 120, yT); svg.inductor(o, 120, yT, 200, yT); svg.line(o, 200, yT, 470, yT); svg.line(o, 29, yB, 470, yB);
+    svg.text(o, 85, yT - 20, "Rs", 12); svg.text(o, 160, yT - 20, "jXls", 12);
+    svg.line(o, 250, yT, 250, 75); svg.line(o, 230, 75, 330, 75); svg.line(o, 230, 155, 330, 155); svg.line(o, 250, 155, 250, yB);
+    svg.resistor(o, 230, 75, 230, 155, Rc > 0 ? "#333" : "#cbd5e1"); svg.inductor(o, 330, 75, 330, 155);
+    svg.text(o, 222, 115, Rc > 0 ? `Rc ${Rc} Ω` : "Rc = ∞", 11, "#333", "end"); svg.text(o, 342, 115, "jXm", 11, "#333", "start");
+    svg.arrow(o, 252, yT + 2, 252, 72, "#7c3aed"); svg.text(o, 258, 64, `Iφ ${f(r.Iphi)}`, 11, "#7c3aed", "start");
+    svg.text(o, 205, 140, `Ic ${f(r.Ic)}`, 10, "#e76f51", "end"); svg.text(o, 352, 140, `Im ${f(r.Im)}`, 10, "#2a9d8f", "start");
+    svg.arrow(o, 60, yT - 30, 110, yT - 30); svg.text(o, 85, yT - 42, `Is ${f(r.I1)}`, 11, "#d62828");
+    svg.arrow(o, 380, yT - 12, 440, yT - 12); svg.text(o, 410, yT - 26, `Ir′ ${f(r.I2)}`, 11, "#d62828");
+    svg.arrow(o, 470, yB - 20, 470, yT + 20, "#2a9d8f"); svg.text(o, 480, (yT + yB) / 2, "es", 13, "#2a9d8f", "start", "bold");
+    svg.text(o, 520, (yT + yB) / 2 + 18, "→ 회전자", 11, "#555");
+    return svg.done(o);
+  }
+  extend("equivalent", null, (tab) => {
+    tab.section((s) => {
+      s.h("철손 저항 Rc 와 여자 전류: Iφ = Ic (철손분) + Im (자화 전류) — 위 회전 속도 슬라이더와 연동");
+      s.row(); s.slider("Rc", "철손 저항 Rc [Ω] (0 = 철손 무시)", 0, 1000, 10, 400, { all: true }); s.end();
+      const [c0, c1] = s.cols([3, 2]); s.into(c0); const g = s.svg(210); s.into(c1); s.html("<b>페이저 (E 기준, 여자 전류 확대)</b>"); const pp = s.plot(260);
+      s.on((v) => {
+        const sl = Math.max(1 - v.nr / 100, 1e-4), r = circuitRc(sl, v.Rc); g.innerHTML = statorEqSVG(r, v.Rc);
+        const rot = new C(1).div(C.polar(1, r.E1.arg())), E = r.E1.mul(rot), k = 0.6 * E.abs() / Math.max(r.I1.abs(), 1e-9), kk = k * 3;
+        const ph = phasorFig([[E, new C(0), "E", "#111"], [r.I1.mul(rot).scale(k), new C(0), "Is", "#d62828"], [r.I2.mul(rot).scale(k), new C(0), "Ir′", "#e76f51"],
+          [r.Iphi.mul(rot).scale(kk), new C(0), "Iφ ×3", "#7c3aed", [34, 4]], [r.Im.mul(rot).scale(kk), new C(0), "Im ×3", "#2a9d8f", [-32, 4]], [r.Ic.mul(rot).scale(kk).add(r.Im.mul(rot).scale(kk)), r.Im.mul(rot).scale(kk), "Ic ×3", "#d97706", [30, -14]]]);
+        draw(pp, ph.tr, ph.lay);
+      });
+    });
+    tab.section((s) => {
+      s.h("전력의 흐름 (입력 → 손실 → 축 출력)");
+      s.row(); s.slider("Pfw", "기계손 (마찰·풍손) [W]", 0, 500, 10, 120, { all: true }); s.end(); const p = s.plot(320), tb = s.table();
+      s.on((v) => {
+        const sl = Math.max(1 - v.nr / 100, 1e-4), r = circuitRc(sl, v.Rc), Pfw = v.Pfw * (1 - sl) ** 2, Pst = 0.005 * Math.max(r.Pin, 0), Pout = r.Pm - Pfw - Pst;
+        const kw = (x) => Math.max(x, 0) / 1000;
+        draw(p, [{ type: "sankey", arrangement: "fixed", valueformat: ".2f", valuesuffix: " kW",
+          node: { label: ["입력 전력 Pin", "고정자 동손 Ps", "철손 Pc", "공극 전력 Pag", "회전자 동손 Pr = s·Pag", "기계적 출력 Pm", "기계손", "표유 부하손", "축 출력 Pout"],
+            color: ["#264653", "#e76f51", "#e9c46a", "#2a9d8f", "#e76f51", "#457b9d", "#94a3b8", "#94a3b8", "#16a34a"], pad: 18, thickness: 16,
+            x: [0.01, 0.3, 0.3, 0.35, 0.65, 0.65, 0.98, 0.98, 0.98], y: [0.5, 0.05, 0.2, 0.6, 0.1, 0.65, 0.3, 0.42, 0.75] },
+          link: { source: [0, 0, 0, 3, 3, 5, 5, 5], target: [1, 2, 3, 4, 5, 6, 7, 8], value: [r.Pcu1, r.Pcore, r.Pag, r.Pcu2, r.Pm, Pfw, Pst, Pout].map(kw),
+            color: ["rgba(231,111,81,.35)", "rgba(233,196,106,.45)", "rgba(42,157,143,.35)", "rgba(231,111,81,.35)", "rgba(69,123,157,.35)", "rgba(148,163,184,.4)", "rgba(148,163,184,.4)", "rgba(22,163,74,.35)"] } }],
+          { margin: { l: 10, r: 10, t: 10, b: 10 }, showlegend: false, hovermode: false });
+        const loss = r.Pcu1 + r.Pcore + r.Pcu2 + Pfw + Pst, pct = (x) => loss > 0 ? `${(x / loss * 100).toFixed(1)} %` : "—";
+        table(tb, ["손실 (표 4.1)", "현재 값", "전체 손실 중 비율", "교재의 일반적 비율"], [
+          ["고정자 저항 손실 (Is²Rs)", `${r.Pcu1.toFixed(0)} W`, pct(r.Pcu1), "25 ~ 40 %"], ["회전자 저항 손실 (Ir²Rr)", `${r.Pcu2.toFixed(0)} W`, pct(r.Pcu2), "15 ~ 25 %"],
+          ["철 손실 (히스테리시스 + 와전류)", `${r.Pcore.toFixed(0)} W`, pct(r.Pcore), "15 ~ 25 %"], ["기계적 손실 (마찰 + 풍손)", `${Pfw.toFixed(0)} W`, pct(Pfw), "5 ~ 15 %"],
+          ["표유 부하 손실 (입력의 0.5 % 가정)", `${Pst.toFixed(0)} W`, pct(Pst), "10 ~ 20 %"], ["<b>효율 Pout / Pin</b>", `<b>${r.Pin > 0 ? (Pout / r.Pin * 100).toFixed(1) : "—"} %</b>`, "", "이상 효율 1 − s = " + ((1 - sl) * 100).toFixed(1) + " %"]]);
+      });
+    });
+  });
+
+  // ---------------------------------------------------------------- 명판 (슬라이드 28)
+  function nameplateSVG(v) {
+    const o = svg.start(560, 230), Pm = v.hp * 746, Ir = Pm / (Math.sqrt(3) * v.VL * v.pf * 0.9);
+    svg.rect(o, 10, 10, 540, 210, "#e2e8f0", "#475569", 2, 8); svg.text(o, 280, 32, "3상 유도 전동기 (THREE PHASE INDUCTION MOTOR)", 14, "#111", "middle", "bold");
+    const cells = [["출력", `${v.hp} HP (${(Pm / 1000).toFixed(2)} kW)`], ["극수", "4 P"], ["전압", `${v.VL} V`], ["전류", `${Ir.toFixed(1)} A`], ["주파수", "60 Hz"], ["회전수", `${v.nrt} r/min`],
+      ["효율", "90 %"], ["역률", `${(v.pf * 100).toFixed(0)} %`], ["정격", "연속 (CONT)"], ["절연", "F 종 (155 °C)"], ["기동 계급", "KVA code H"], ["보호 방식", "IP 44"]];
+    cells.forEach(([k, val], i) => { const x = 20 + (i % 3) * 178, y = 50 + Math.floor(i / 3) * 40; svg.rect(o, x, y, 170, 34, "#fff", "#94a3b8", 1, 3); svg.text(o, x + 8, y + 17, k, 11, "#555", "start"); svg.text(o, x + 162, y + 17, val, 12, "#111", "end", "bold"); });
+    return svg.done(o);
+  }
+  extend("characteristics", null, (tab) => {
+    tab.section((s) => {
+      s.h("유도 전동기 명판 (위 예제 1 입력값으로 채움): 정격 = 연속으로 낼 수 있는 출력·전압·전류·회전수");
+      const g = s.svg(230); s.note("전류는 Pm/(√3·V·역률·효율) 로 계산. 기동 계급(코드 문자)은 기동 시 1 HP 당 kVA, 보호 방식 IP 뒤 두 자리는 먼지·물에 대한 보호 등급.");
+      s.on((v) => { g.innerHTML = nameplateSVG(v); });
+    });
+  });
+
+  // ---------------------------------------------------------------- 4.1.6 슬롯 모양과 전류 분포 (슬라이드 32, 33)
+  function barSVG(fr, kind, h = 25) {
+    const o = svg.start(220, 262), n = 24, x0 = 80, top = 20, Hh = 196, d = Math.sqrt(2 * 2.8e-8 / (2 * Math.PI * Math.max(fr, 1e-3) * 4e-7 * Math.PI)) * 1000;
+    svg.rect(o, x0 - 30, top - 10, 120, Hh + 30, "#e5e7eb", "#94a3b8", 1, 2); svg.text(o, x0 + 30, top - 2, "공극 쪽 (위)", 10, "#555");
+    if (kind === "deep") {
+      const J = M.range(n, (k) => { const y = (k + 0.5) / n * h * 1e-3, z = new C((h * 1e-3 - y) / (d * 1e-3), (h * 1e-3 - y) / (d * 1e-3)); const ch = new C(Math.cosh(z.re) * Math.cos(z.im), Math.sinh(z.re) * Math.sin(z.im)); return ch.abs(); });
+      const mx = M.max(J);
+      J.forEach((j, k) => svg.rect(o, x0, top + 10 + k * (Hh - 10) / n, 60, (Hh - 10) / n + 0.5, `rgba(214,40,40,${0.08 + 0.92 * j / mx})`, "none", 0, 0));
+      svg.rect(o, x0, top + 10, 60, Hh - 10, "none", "#92400e", 1.5, 1);
+    } else if (kind === "round") {
+      o.push(`<circle cx="${x0 + 30}" cy="${top + 60}" r="34" fill="rgba(214,40,40,0.75)" stroke="#92400e" stroke-width="1.5"/>`);
+    } else {
+      const s = fr / 60, Zo = new C(2.0 / s, 0.6), Zi = new C(0.3 / s, 3.0), Io = Zi.abs() / (Zo.abs() + Zi.abs()), Ii = 1 - Io;
+      o.push(`<circle cx="${x0 + 30}" cy="${top + 40}" r="18" fill="rgba(214,40,40,${0.1 + 0.9 * Io})" stroke="#92400e" stroke-width="1.5"/>`);
+      svg.rect(o, x0 + 27, top + 58, 6, 50, "#fff", "#94a3b8", 1, 0);
+      svg.rect(o, x0 + 5, top + 108, 50, 100, `rgba(214,40,40,${0.1 + 0.9 * Ii})`, "#92400e", 1.5, 6);
+      svg.text(o, x0 + 66, top + 40, `바깥 ${(Io * 100).toFixed(0)} %`, 10, "#333", "start"); svg.text(o, x0 + 66, top + 158, `안쪽 ${(Ii * 100).toFixed(0)} %`, 10, "#333", "start");
+    }
+    for (let k = 0; k < 5; k++) { const y = top + 40 + k * 38; o.push(`<path d="M${x0 - 22},${y} q${-12},${8} 0,${16}" fill="none" stroke="#1d4ed8" stroke-width="${0.6 + 0.4 * k}"/>`); }
+    svg.text(o, x0 + 30, top + Hh + 32, "파란 곡선 = 슬롯 누설 자속 (아래쪽일수록 많이 쇄교)", 9, "#1d4ed8");
+    return svg.done(o);
+  }
+  extend("rotor", null, (tab) => {
+    tab.section((s) => {
+      s.h("슬롯 모양과 도체 전류 분포: 회전자 주파수가 높으면(기동 시) 전류가 공극 쪽 위로 몰림 (빨강 진할수록 전류 밀도 큼)");
+      s.row(); s.slider("frb", "회전자 주파수 fr [Hz] (기동 60 Hz, 운전 1~3 Hz)", 0.5, 60, 0.5, 60); s.end();
+      const cs = s.cols([1, 1, 1]).map((c, k) => { s.into(c); s.html(["<b>(a) 일반형 (둥근 막대)</b>", "<b>(b) 심구형 (깊은 막대)</b>", "<b>2중 농형 (바깥·안쪽 막대)</b>"][k]); return s.svg(260); });
+      s.end(); const m = s.metrics(2);
+      s.on((v) => {
+        cs[0].innerHTML = barSVG(v.frb, "round"); cs[1].innerHTML = barSVG(v.frb, "deep"); cs[2].innerHTML = barSVG(v.frb, "double");
+        metric(m[0], "심구형 유효 저항 R_ac / R_dc", deepBar(v.frb, 25).toFixed(2), "기동 시 커지고 운전 시 1 에 가까움");
+        metric(m[1], "표피 깊이 δ", `${(Math.sqrt(2 * 2.8e-8 / (2 * Math.PI * v.frb * 4e-7 * Math.PI)) * 1000).toFixed(1)} mm`, "도체 깊이 25 mm");
+      });
+    });
+  });
+
+  // ---------------------------------------------------------------- 4.1.7 시험 회로 (슬라이드 35~37)
+  function meterSVG(o, x, y, lab) { svg.circle(o, x, y, 14, "#fff", "#333", 1.5); svg.text(o, x, y + 1, lab, 12, "#111", "middle", "bold"); }
+  function testSVG(kind, v) {
+    const o = svg.start(820, 230), yT = 60, yB = 190;
+    svg.text(o, 40, 25, "3상 전원", 11, "#333"); svg.circle(o, 40, yT, 5); svg.circle(o, 40, yB, 5);
+    svg.line(o, 45, yT, 90, yT); meterSVG(o, 104, yT, "A"); svg.line(o, 118, yT, 150, yT); svg.rect(o, 150, yT - 16, 40, 32, "#fff", "#333", 1.5, 3); svg.text(o, 170, yT, "W", 12, "#111", "middle", "bold");
+    svg.line(o, 190, yT, 260, yT); svg.line(o, 45, yB, 260, yB); svg.line(o, 225, yT, 225, 110); meterSVG(o, 225, 124, "V"); svg.line(o, 225, 138, 225, yB);
+    svg.rect(o, 260, yT - 20, 90, yB - yT + 30, "#e5e7eb", "#475569", 1.5, 12); svg.text(o, 305, 125, "유도", 12, "#333"); svg.text(o, 305, 142, "전동기", 12, "#333");
+    svg.text(o, 305, yB + 30, kind === "nl" ? "무부하 (자유 회전)" : "회전자 구속 (Lock)", 11, kind === "nl" ? "#16a34a" : "#d62828", "middle", "bold");
+    const V = kind === "nl" ? v.V_nl : v.V_bl, I = kind === "nl" ? v.I_nl : v.I_bl, P = kind === "nl" ? v.P_nl : v.P_bl;
+    svg.text(o, 104, yT - 26, `${I.toFixed(2)} A`, 11, "#d62828"); svg.text(o, 170, yT - 26, `${P.toFixed(0)} W`, 11, "#d62828"); svg.text(o, 190, 124, `${V.toFixed(1)} V`, 11, "#d62828", "end");
+    svg.arrow(o, 380, 125, 430, 125, "#2563eb", 3); svg.text(o, 405, 108, "간략화", 11, "#2563eb");
+    const x0 = 460; svg.circle(o, x0, yT, 4); svg.circle(o, x0, yB, 4); svg.line(o, x0, yB, 780, yB); svg.text(o, x0 - 8, 125, "Vs", 12, "#333", "end");
+    svg.line(o, x0 + 4, yT, 480, yT); svg.resistor(o, 480, yT, 540, yT); svg.inductor(o, 540, yT, 610, yT); svg.text(o, 510, yT - 18, "Rs", 11); svg.text(o, 575, yT - 18, "jXls", 11);
+    if (kind === "nl") {
+      svg.line(o, 610, yT, 700, yT); svg.line(o, 650, yT, 650, 90); svg.line(o, 620, 90, 690, 90); svg.line(o, 620, 160, 690, 160); svg.line(o, 650, 160, 650, yB);
+      svg.resistor(o, 620, 90, 620, 160); svg.inductor(o, 690, 90, 690, 160); svg.text(o, 612, 125, "Rc", 11, "#333", "end"); svg.text(o, 700, 125, "jXm", 11, "#333", "start");
+      svg.text(o, 740, 90, "회전자 회로 없음", 10, "#555"); svg.text(o, 740, 105, "(s ≈ 0 → Ir ≈ 0)", 10, "#555");
+    } else {
+      svg.line(o, 610, yT, 640, yT); svg.inductor(o, 640, yT, 710, yT); svg.line(o, 710, yT, 740, yT); svg.resistor(o, 740, yT, 740, yB); svg.text(o, 675, yT - 18, "jXlr′", 11); svg.text(o, 752, 125, "Rr′", 11, "#333", "start");
+      svg.text(o, 640, 150, "자화 가지 Xm 무시", 10, "#555"); svg.text(o, 640, 165, "(s = 1 → Rr′ 가 작음)", 10, "#555");
+    }
+    return svg.done(o);
+  }
+  function rllSVG(conn) {
+    const o = svg.start(380, 200), cx0 = 150, cy0 = 105, A = [[cx0, 30], [cx0 - 75, 160], [cx0 + 75, 160]];
+    if (conn === "Y") { A.forEach((p) => { svg.resistor(o, cx0, cy0, p[0], p[1]); }); svg.circle(o, cx0, cy0, 3, "#111"); }
+    else { [[0, 1], [1, 2], [2, 0]].forEach(([a, b]) => svg.resistor(o, A[a][0], A[a][1], A[b][0], A[b][1])); }
+    A.forEach((p, k) => { svg.circle(o, p[0], p[1], 5, "#fff"); svg.text(o, p[0] + (k === 0 ? 14 : 0), p[1] + (k === 0 ? 0 : 18), "abc"[k], 12, "#333", "middle", "bold"); });
+    svg.line(o, A[1][0], A[1][1], A[1][0], 190, "#d62828", 1.5); svg.line(o, A[2][0], A[2][1], A[2][0], 190, "#d62828", 1.5); svg.line(o, A[1][0], 190, A[2][0], 190, "#d62828", 1.5);
+    meterSVG(o, cx0, 190, "Ω"); svg.text(o, 300, 80, conn === "Y" ? "R측정 = 2Rs" : "R측정 = Rs·2Rs / 3Rs", 12, "#d62828", "middle", "bold");
+    svg.text(o, 300, 100, conn === "Y" ? "→ Rs = R / 2" : "= (2/3)Rs → Rs = 1.5 R", 12, "#d62828", "middle", "bold");
+    return svg.done(o);
+  }
+  extend("tests", null, (tab) => {
+    tab.section((s) => {
+      s.h("① 고정자 저항 측정: 두 단자 사이 저항 (결선에 따라 계산이 다름)");
+      const [c0, c1] = s.cols([1, 1]); s.into(c0); s.html("<b>Y 결선</b>"); const a = s.svg(200); s.into(c1); s.html("<b>Δ 결선</b>"); const b = s.svg(200);
+      s.end(); s.note("직류로 잰 저항은 실제 운전 때(교류, 표피 효과)의 저항보다 조금 작음.");
+      s.on(() => { a.innerHTML = rllSVG("Y"); b.innerHTML = rllSVG("D"); });
+    });
+    tab.section((s) => {
+      s.h("② 무부하 시험 회로와 간략화 등가회로 (위 측정값 사용)"); const a = s.svg(230);
+      s.h("③ 구속 시험 회로와 간략화 등가회로"); const b = s.svg(230);
+      s.on((v) => { a.innerHTML = testSVG("nl", v); b.innerHTML = testSVG("bl", v); });
+    });
+  });
+
+  // ---------------------------------------------------------------- 4.1.8 폐루프 블록도 · 운전점 이동 (슬라이드 44, 45)
+  function blockSVG(x) {
+    const o = svg.start(900, 250), box = (bx, by, w, h, t, sub, fill = "#fff") => { svg.rect(o, bx, by, w, h, fill, "#475569", 1.5, 6); svg.text(o, bx + w / 2, by + h / 2 - (sub ? 8 : 0), t, 12, "#111", "middle", "bold"); if (sub) svg.text(o, bx + w / 2, by + h / 2 + 10, sub, 11, "#d62828"); };
+    const sum = (cx, cy) => { svg.circle(o, cx, cy, 11, "#fff", "#475569", 1.5); svg.text(o, cx, cy, "Σ", 12); };
+    svg.text(o, 30, 170, `n* ${x.nref.toFixed(0)}`, 12, "#111", "start", "bold"); svg.arrow(o, 30, 185, 95, 185); sum(108, 185); svg.text(o, 92, 172, "+", 12); svg.text(o, 115, 205, "−", 12);
+    svg.arrow(o, 119, 185, 160, 185); box(160, 160, 100, 50, "속도 PI", `e = ${(x.nref - x.n).toFixed(0)} rpm`);
+    svg.arrow(o, 260, 185, 290, 185); box(290, 160, 110, 50, "슬립 주파수 제한", `±${x.frm} Hz`, "#fef3c7");
+    svg.arrow(o, 400, 185, 450, 185); svg.text(o, 425, 202, `fr* ${x.fr.toFixed(2)} Hz`, 11, "#d62828"); sum(462, 185); svg.text(o, 448, 172, "+", 12); svg.text(o, 470, 205, "+", 12);
+    svg.arrow(o, 473, 185, 520, 140); svg.text(o, 505, 175, `fs* ${x.fs.toFixed(1)} Hz`, 11, "#d62828", "start");
+    box(520, 40, 110, 50, "V/f 패턴", `${x.V.toFixed(0)} V`, "#e0f2fe"); svg.arrow(o, 575, 115, 575, 90); svg.line(o, 520, 140, 575, 140); svg.line(o, 575, 140, 575, 115);
+    svg.arrow(o, 630, 65, 680, 65); box(680, 40, 100, 50, "PWM 인버터", "", "#e0f2fe"); svg.arrow(o, 780, 65, 820, 65);
+    svg.circle(o, 845, 65, 25, "#e5e7eb", "#475569", 1.5); svg.text(o, 845, 65, "IM", 12, "#111", "middle", "bold"); svg.text(o, 845, 105, `T ${x.T.toFixed(0)} N·m`, 11, "#d62828");
+    svg.line(o, 845, 90, 845, 235); svg.line(o, 845, 235, 108, 235); svg.arrow(o, 108, 235, 108, 196); svg.text(o, 700, 225, `실제 속도 nm ${x.n.toFixed(0)} rpm (속도 센서)`, 11, "#d62828");
+    box(410, 215, 100, 30, "× P/120", "", "#fff"); svg.arrow(o, 462, 215, 462, 196); svg.text(o, 520, 200, `fm ${x.fm.toFixed(1)} Hz`, 11, "#d62828", "start");
+    return svg.done(o);
+  }
+  extend("speed", null, (tab) => {
+    tab.section((s) => {
+      s.h("폐루프 속도 제어 블록도 (교재 그림 4.44) — 시각을 움직이면 각 신호 값이 바뀜 (위 폐루프 설정 사용)");
+      s.row(); const ts = s.slider("tcl", "시각 [s]", 0, 2.99, 0.01, 0.5); playBtn(s, ts, 0.02, 2.98); s.end();
+      const g = s.svg(250); s.h("운전점 이동 (교재 그림 4.45): 슬립 주파수를 바꾸며 토크 곡선을 갈아탐"); const p = s.plot(360);
+      s.on((v) => {
+        const R = vfClosed(v.nref, v.TLc, v.frm, v.bst), k = Math.min(R.t.length - 1, Math.max(0, Math.round(v.tcl / (R.t[1] - R.t[0])))), fm = R.n[k] * 2 / 60;
+        g.innerHTML = blockSVG({ nref: R.nref[k], n: R.n[k], frm: v.frm, fr: R.fr[k], fs: R.fs[k], V: vfV(R.fs[k], v.bst), T: R.T[k], fm });
+        const tr = [], sl = M.linspace(1, 0.002, 160);
+        [0.25, 0.5, 1].forEach((frac, i) => { const kk = Math.round(k * frac), f = R.fs[kk]; if (f < 0.5) return; const Rk = sl.map((x) => circuit(x, IM, vfV(f, v.bst), f));
+          tr.push(line(Rk.map((r) => r.n), Rk.map((r) => r.T), `fs = ${f.toFixed(1)} Hz 곡선 (t = ${R.t[kk].toFixed(2)} s)`, { color: COL[i + 2], dash: frac < 1 ? "dot" : "solid" })); });
+        tr.push(line(R.n.slice(0, k + 1), R.T.slice(0, k + 1), "운전점 궤적", { color: "#111", width: 2.5 }), pts([R.n[k]], [R.T[k]], "현재 운전점"));
+        tr.push(line([0, 2000], [R.t[k] >= 2 ? v.TLc : 0, R.t[k] >= 2 ? v.TLc : 0], "부하 토크", { color: "#999", dash: "dash" }));
+        draw(p, tr, { xaxis: Object.assign(tx("속도 [rpm]"), { range: [0, 2000] }), yaxis: Object.assign(tx("토크 [N·m]"), { rangemode: "tozero" }) });
+      });
+    });
+  });
+
+  // ---------------------------------------------------------------- 4.2 동기 전동기: 구조, d/q 축, 등가회로, 기동 (슬라이드 52, 55, 57, 58, 60)
+  function smSVG(kind, ang) {
+    const o = svg.start(260, 260), cx0 = 130, cy0 = 130, P = (r, a) => [cx0 + r * Math.cos(a), cy0 - r * Math.sin(a)];
+    svg.circle(o, cx0, cy0, 120, "#eef1f6", "#94a3b8", 1.5); svg.circle(o, cx0, cy0, 92, "#fff", "#94a3b8", 1);
+    ["a", "c′", "b", "a′", "c", "b′"].forEach((b, k) => { const [x, y] = P(104, Math.PI / 2 - k * Math.PI / 3); svg.circle(o, x, y, 7, COLP[b[0]], "#334155", 1); svg.text(o, x, y - 14, b, 10, COLP[b[0]], "middle", "bold"); });
+    const rot = (pts) => pts.map(([x, y]) => { const r = Math.hypot(x, y), a = Math.atan2(y, x) + ang; return P(r, a).join(","); }).join(" ");
+    if (kind === "cyl") {
+      svg.circle(o, cx0, cy0, 80, "#e2e8f0", "#475569", 1.5);
+      for (let k = -2; k <= 2; k++) { if (k === 0) continue; for (const sgn of [1, -1]) { const a = ang + Math.PI / 2 + sgn * (Math.PI / 2 - k * 0.22); const [x, y] = P(66, a); svg.circle(o, x, y, 5, "#f59e0b", "#92400e", 1); } }
+    } else {
+      o.push(`<polygon points="${rot([[-24, -40], [24, -40], [24, 40], [-24, 40]])}" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>`);
+      o.push(`<polygon points="${rot([[-48, 40], [48, 40], [36, 84], [-36, 84]])}" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>`);
+      o.push(`<polygon points="${rot([[-48, -40], [48, -40], [36, -84], [-36, -84]])}" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>`);
+      o.push(`<polygon points="${rot([[-30, 30], [30, 30], [30, 42], [-30, 42]])}" fill="#f59e0b" stroke="#92400e"/>`); o.push(`<polygon points="${rot([[-30, -30], [30, -30], [30, -42], [-30, -42]])}" fill="#f59e0b" stroke="#92400e"/>`);
+    }
+    const [nx, ny] = P(56, ang + Math.PI / 2), [sx, sy] = P(56, ang - Math.PI / 2);
+    svg.text(o, nx, ny, "N", 15, "#d62828", "middle", "bold"); svg.text(o, sx, sy, "S", 15, "#1d4ed8", "middle", "bold");
+    const [dx, dy] = P(118, ang + Math.PI / 2), [qx, qy] = P(118, ang + Math.PI);
+    svg.arrow(o, cx0, cy0, dx, dy, "#16a34a", 2); svg.text(o, dx + 12, dy, "d 축", 11, "#16a34a", "start", "bold");
+    svg.arrow(o, cx0, cy0, qx, qy, "#7c3aed", 2); svg.text(o, qx, qy - 12, "q 축", 11, "#7c3aed", "middle", "bold");
+    return svg.done(o);
+  }
+  function smEqSVG(salient, r, v) {
+    const o = svg.start(560, 200), yT = 50, yB = 170;
+    svg.circle(o, 30, yT, 4); svg.circle(o, 30, yB, 4); svg.text(o, 22, 110, "Vs", 13, "#222", "end"); svg.line(o, 30, yB, 420, yB);
+    svg.line(o, 34, yT, 60, yT); svg.resistor(o, 60, yT, 130, yT); svg.inductor(o, 130, yT, 230, yT); svg.line(o, 230, yT, 420, yT);
+    svg.text(o, 95, yT - 20, "Rs", 12); svg.text(o, 180, yT - 20, salient ? "jXd , jXq (d·q 축으로 나눔)" : `jXs = ${v.Xd} Ω`, 12);
+    svg.circle(o, 420, 110, 26, "#fff", "#333", 1.5); o.push(`<path d="M406,110 q7,-12 14,0 q7,12 14,0" fill="none" stroke="#333" stroke-width="1.5"/>`); svg.line(o, 420, yT, 420, 84); svg.line(o, 420, 136, 420, yB);
+    svg.text(o, 456, 104, "Ef", 13, "#2a9d8f", "start", "bold"); svg.text(o, 456, 122, `${v.Ef} V`, 11, "#555", "start");
+    svg.arrow(o, 270, yT - 16, 330, yT - 16); svg.text(o, 300, yT - 30, `Is = ${r.I.abs().toFixed(1)} A`, 11, "#d62828");
+    svg.text(o, 500, 165, "계자 (직류 여자)", 10, "#555");
+    return svg.done(o);
+  }
+  function smStart(method, TL, J) {
+    const P = 4, ws = 2 * Math.PI * 60, Tmax = 150, sm = 0.3, Tdm = 120, h = 2e-4, n = Math.round(3 / h), R = { t: [], n: [], d: [] };
+    let wr = 0, th = 0, the = 0, wsrc = method.startsWith("인버터") ? 0 : ws, field = !method.startsWith("댐퍼");
+    for (let k = 0; k < n; k++) {
+      const t = k * h; if (method.startsWith("인버터")) wsrc = Math.min(ws, 2 * Math.PI * 30 * t);
+      the += wsrc * h; const wre = wr * P / 2, d = the - th * P / 2, sl = wsrc > 1 ? (wsrc - wre) / wsrc : 0;
+      if (method.startsWith("댐퍼") && Math.abs(sl) < 0.05) field = true;
+      const Ts = field ? Tmax * Math.sin(d) : 0, Td = method.startsWith("댐퍼") ? 2 * Tdm / (sl / sm + sm / (sl || 1e-6)) * (Math.abs(sl) > 1e-6 ? 1 : 0) : 0;
+      wr += h * (Ts + Td - TL * Math.sign(wr || 1) * (Math.abs(wr) > 0.5 ? 1 : Math.abs(wr) / 0.5) - 0.02 * wr) / J; th += wr * h;
+      if (k % 20 === 0) { R.t.push(t); R.n.push(wr * RPM); R.d.push(M.deg(((d % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI)); }
+    }
+    return R;
+  }
+  extend("synchronous", (tab) => {
+    tab.section((s) => {
+      s.h("3상 동기 전동기의 구조: 원통형 · 돌극형 회전자 (계자 권선에 직류 → N·S 극), d 축 = 계자 자속 방향, q 축 = 90° 앞");
+      s.row(); const ts = s.slider("rang", "회전자 위치 [°]", 0, 360, 2, 0); playBtn(s, ts, 3, 360); s.end();
+      const [c0, c1, c2] = s.cols([1, 1, 1]); s.into(c0); s.html("<b>(a) 원통형 (비돌극)</b>"); const a = s.svg(260); s.into(c1); s.html("<b>(b) 돌극형</b>"); const b = s.svg(260);
+      s.into(c2); s.note("<b>원통형</b>: 공극이 고름 → 어느 방향이나 인덕턴스가 같음 (Xd = Xq = Xs), 고속용 (터빈 발전기).<br><b>돌극형</b>: 극이 튀어나와 d 축 공극은 좁고 q 축은 넓음 → Xd > Xq (보통 Xq = 0.5~0.8 Xd), 릴럭턴스 토크가 더해짐, 저속용.<br>고정자는 유도 전동기와 같은 3상 권선 (전기자).");
+      s.on((v) => { a.innerHTML = smSVG("cyl", M.rad(v.rang)); b.innerHTML = smSVG("sal", M.rad(v.rang)); });
+    });
+  }, (tab) => {
+    tab.section((s) => {
+      s.h("동기 전동기의 등가회로와 d·q 축 전류 (위 슬라이더와 연동, Xq ≠ Xd 이면 돌극형)");
+      const [c0, c1] = s.cols([3, 2]); s.into(c0); const g = s.svg(200); s.into(c1); s.html("<b>Is 를 d·q 성분으로 나눈 페이저</b>"); const pp = s.plot(280);
+      s.on((v) => {
+        const r = syncPhasor(v.Vs, v.Ef, M.rad(v.d), v.Xd, v.Xq); g.innerHTML = smEqSVG(Math.abs(v.Xd - v.Xq) > 1e-9, r, v);
+        const q = C.polar(1, -M.rad(v.d)), Iq = q.scale(r.I.re * q.re + r.I.im * q.im), Id = r.I.sub(Iq), sc = v.Vs / Math.max(r.I.abs(), 1e-9) * 0.6;
+        const ph = phasorFig([[new C(v.Vs), new C(0), "Vs", "#111"], [r.Ef, new C(0), "Ef (q 축)", "#2a9d8f"], [r.I.scale(sc), new C(0), "Is", "#d62828", [-4, 18]], [Iq.scale(sc), new C(0), "Iq", "#7c3aed", [-16, -10]], [r.I.scale(sc), Iq.scale(sc), "Id", "#16a34a", [-22, -8]]]);
+        draw(pp, ph.tr, ph.lay);
+      });
+    });
+    tab.section((s) => {
+      s.h("동기 전동기의 기동 (교재 4.2.3): 60 Hz 를 바로 걸면 회전자가 따라가지 못해 평균 토크 0");
+      s.row(); s.radio("smm", "기동 방법", ["직접 투입 (계자 여자, 댐퍼 없음)", "댐퍼 권선으로 유도 기동 → 동기 근처에서 계자 여자", "인버터로 주파수를 0 → 60 Hz 서서히 증가"], "직접 투입 (계자 여자, 댐퍼 없음)");
+      s.slider("smTL", "부하 토크 [N·m]", 0, 60, 5, 10); s.slider("smJ", "관성 J [kg·m²]", 0.02, 0.5, 0.01, 0.1); s.end(); const p = s.plot(340);
+      s.on((v) => {
+        const R = smStart(v.smm, v.smTL, v.smJ), lay = sub(2, 1, { titles: ["회전 속도 [rpm]", "부하각 δ [°] (회전자계와 회전자 자극의 각도 차)"], sharex: true });
+        Object.assign(lay.xaxis2, tx("시간 [s]")); lay.shapes = [hline(1800, 1, { color: "#16a34a", dash: "dash" })];
+        draw(p, [line(R.t, R.n, "속도", { width: 2.5 }), line(R.t, R.d, "δ", { n: 2, color: "#7c3aed" })], Object.assign(lay, { showlegend: false }));
+      });
+    });
+  });
+
+  const api = Object.assign(T, { _calc: { smStart, circuitRc, IM, circuit, maxTorque, opPoints, doubleCage, nema, deepBar, runTests, estimate, regions, vfClosed, syncPhasor, syncTorque, mmf, windingMMF } });
   root.LabCh4 = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
