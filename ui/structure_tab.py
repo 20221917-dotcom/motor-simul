@@ -70,14 +70,46 @@ def _ac_diagrams(w, conn, key):
         st.plotly_chart(wd.terminal_box(conn), width="stretch", config={"staticPlot": True}, key=f"sttb_{key}")
 
 
-def render_induction(params):
-    st.markdown("#### 3D 구조 — 3상 농형 유도전동기")
-    cut, labels = _view_controls("st_im")
-    w, conn = _winding_controls("st_im", params)
-    _show_3d(s3.build_induction(w, cut), labels, "im")
-    _ac_diagrams(w, conn, "im")
+IM_NOTES = {
+    "cage": "회전자 도체 막대 양 끝을 단락환으로 묶은 가장 흔한 구조 (유도전동기의 약 95 %). 간단·튼튼·저가, 정비가 거의 없음. "
+            "회전자 저항이 설계 때 고정되어 기동 토크를 키우기 어려움.",
+    "wound": "회전자에도 고정자와 같은 극수의 3상 권선을 감아 Y 결선하고, 세 끝을 슬립링·브러시로 꺼내 외부 저항에 연결. "
+             "기동 때 저항을 크게 해 기동 전류는 줄이고 기동 토크는 키우며, 저항으로 속도도 조절 (크레인·권상기·대형 송풍기). "
+             "브러시·슬립링 정비가 필요하고 비쌈.",
+    "deep": "회전자 막대를 반지름 방향으로 깊고 얇게 만든 농형. 기동 때(회전자 주파수 60 Hz) 표피 효과로 전류가 윗부분에만 흘러 "
+            "유효 저항이 커짐 → 기동 토크↑, 운전 때(1~3 Hz)는 전류가 고르게 흘러 저항이 작음 → 효율↑. 권선형 없이 '저항이 변하는 회전자'.",
+    "double": "공극 쪽 가는 고저항 막대(바깥)와 깊은 곳 굵은 저저항 막대(안쪽)를 함께 넣은 농형. 기동 때는 안쪽 막대의 누설 리액턴스가 커서 "
+              "바깥 막대가 주로 일하고(큰 기동 토크), 운전 때는 안쪽 막대가 일함(높은 효율). NEMA C 급 등.",
+    "cap": "가정용 단상 전원으로 도는 유도전동기. 단상 전류만으로는 맥동 자계라 기동 토크가 0 → 주권선과 공간 90° 어긋난 보조권선에 "
+           "콘덴서를 직렬로 넣어 전류 위상을 앞서게 해 회전자계를 만들고 기동. 속도가 오르면 원심 스위치가 보조권선을 끊음 (펌프·압축기·세탁기).",
+    "shaded": "가장 간단한 단상 유도전동기. 돌극 자극 끝 한쪽을 굵은 구리 고리(셰이딩 코일)로 감싸, 고리의 유도 전류가 그 부분 자속을 "
+              "뒤처지게 해 약한 이동 자계를 만듦. 기동 토크·효율이 낮아 소형 팬·환풍기 등에 사용, 회전 방향은 구조로 정해짐.",
+}
+
+
+def render_induction(params, kind="cage"):
+    name = s3.IM_KINDS[kind]
+    st.markdown(f"#### 3D 구조 — {name} 유도전동기")
+    st.info(IM_NOTES[kind])
+    cut, labels = _view_controls(f"st_im_{kind}")
+    if kind in ("cap", "shaded"):
+        P = 2 if kind == "shaded" else int(round(params["poles"]))
+        w = make("distributed", P, 2, None)
+        parts = s3.build_induction_kind(w, kind, cut)
+        _show_3d(parts, labels, f"im_{kind}")
+        st.markdown("#### 결선도")
+        st.plotly_chart(wd.single_phase_connection(kind), width="stretch", config={"staticPlot": True}, key=f"stcon_im_{kind}")
+    else:
+        w, conn = _winding_controls(f"st_im_{kind}", params)
+        parts = s3.build_induction_kind(w, kind, cut)
+        _show_3d(parts, labels, f"im_{kind}")
+        _ac_diagrams(w, conn, f"im_{kind}")
+        if kind == "wound":
+            st.markdown("#### 회전자 회로 (회전자 Y 결선 → 슬립링 → 브러시 → 외부 저항)")
+            st.plotly_chart(wd.wound_rotor_connection(), width="stretch", config={"staticPlot": True}, key="strot_im_wound")
+            st.caption("농형은 이 회로가 회전자 안에서 단락환으로 바로 닫혀 밖으로 나오는 단자가 없고, 권선형은 세 끝을 밖으로 꺼내 저항을 바꿀 수 있습니다.")
     st.markdown("#### 부품 이름과 역할")
-    _parts_table(s3.build_induction(w, cut))
+    _parts_table(parts)
 
 
 def render_pmsm(params):

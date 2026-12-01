@@ -199,3 +199,117 @@ def dc_armature(poles: int, slots: int = 12, kind="lap", height=360):
                       title=dict(text=title, x=0, font=dict(size=13)), showlegend=False)
     fig.update_xaxes(visible=False, range=[0.2, S + y + 1.5]); fig.update_yaxes(visible=False, range=[-2.2, 2.3])
     return fig
+
+
+# ---------------------------------------------------------------- 유도전동기 종류별 결선도
+def _zig(fig, x0, y0, x1, y1, col="#333", n=6, amp=0.07):
+    """저항 기호 (지그재그)."""
+    xs, ys = [x0], [y0]
+    L = ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5
+    ux, uy = (x1 - x0) / L, (y1 - y0) / L
+    for k in range(n):
+        d = L * (0.15 + 0.7 * (k + 0.5) / n)
+        a = amp * (1 if k % 2 else -1)
+        xs.append(x0 + d * ux - a * uy); ys.append(y0 + d * uy + a * ux)
+    xs.append(x1); ys.append(y1)
+    fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=col, width=2), hoverinfo="skip", showlegend=False))
+
+
+def _coil(fig, x0, y0, x1, y1, col, n=4):
+    import math
+    L = ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5
+    ux, uy = (x1 - x0) / L, (y1 - y0) / L
+    xs, ys = [], []
+    for k in range(n * 16 + 1):
+        t = k / (n * 16)
+        d = L * (0.1 + 0.8 * t)
+        a = 0.08 * abs(math.sin(math.pi * n * t))
+        xs.append(x0 + d * ux - a * uy); ys.append(y0 + d * uy + a * ux)
+    fig.add_trace(go.Scatter(x=[x0] + xs + [x1], y=[y0] + ys + [y1], mode="lines", line=dict(color=col, width=2.5), hoverinfo="skip", showlegend=False))
+
+
+def _ln(fig, pts, col="#333", w=2, dash=None):
+    fig.add_trace(go.Scatter(x=[p[0] for p in pts], y=[p[1] for p in pts], mode="lines",
+                             line=dict(color=col, width=w, dash=dash), hoverinfo="skip", showlegend=False))
+
+
+def _txt(fig, x, y, t, col="#333", size=12):
+    fig.add_annotation(x=x, y=y, text=t, showarrow=False, font=dict(size=size, color=col))
+
+
+def _finish_fig(fig, xr, yr, h):
+    fig.update_xaxes(visible=False, range=xr); fig.update_yaxes(visible=False, range=yr, scaleanchor="x")
+    fig.update_layout(height=h, plot_bgcolor="white", margin=dict(l=5, r=5, t=5, b=5), dragmode=False, showlegend=False)
+    return fig
+
+
+def wound_rotor_connection():
+    """권선형: 고정자 Y ← 3상 전원, 회전자 Y → 슬립링 → 브러시 → 외부 저항 Y."""
+    import math
+    fig = go.Figure()
+    angs = [90, 210, 330]
+    def wye(cx, cy, r, cols, label):
+        ends = []
+        for k, a in enumerate(angs):
+            x, y = cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))
+            _coil(fig, cx, cy, x, y, cols[k]); ends.append((x, y))
+        fig.add_shape(type="circle", x0=cx - 0.04, x1=cx + 0.04, y0=cy - 0.04, y1=cy + 0.04, fillcolor="#111", line=dict(color="#111"))
+        _txt(fig, cx, cy - r - 0.35, label, "#111", 12)
+        return ends
+    se = wye(1.2, 1.5, 0.8, PCOL, "<b>고정자 권선 (Y)</b>")
+    for k, (x, y) in enumerate(se):
+        _ln(fig, [(x, y), (x - 0.5 if k != 2 else x + 0.3, y), (x - 0.5 if k != 2 else x + 0.3, 3.0)], PCOL[k])
+        _txt(fig, x - 0.5 if k != 2 else x + 0.3, 3.15, ["U", "V", "W"][k], PCOL[k])
+    _txt(fig, 1.2, 3.45, "3상 전원", "#333")
+    fig.add_shape(type="line", x0=2.65, x1=2.65, y0=0.2, y1=2.9, line=dict(color="#94a3b8", dash="dash"))
+    _txt(fig, 2.65, 0.05, "공극 (자속으로 연결)", "#64748b", 11)
+    rc = ["#f87171", "#4ade80", "#60a5fa"]
+    re_ = wye(4.0, 1.5, 0.7, rc, "<b>회전자 권선 (Y, 안에서 묶음)</b>")
+    xs = [5.4, 5.75, 6.1]
+    for k, (x, y) in enumerate(re_):
+        yy = 2.6 - 0.18 * k
+        _ln(fig, [(x, y), (x, yy), (xs[k], yy), (xs[k], 1.85)], rc[k])
+        fig.add_shape(type="rect", x0=xs[k] - 0.08, x1=xs[k] + 0.08, y0=1.2, y1=1.85, fillcolor="#fde68a", line=dict(color="#92400e"))
+        fig.add_shape(type="rect", x0=xs[k] - 0.06, x1=xs[k] + 0.06, y0=0.95, y1=1.17, fillcolor="#374151", line=dict(color="#111"))
+        _ln(fig, [(xs[k], 0.95), (xs[k], 0.55 - 0.12 * k), (7.0 + 0.35 * k, 0.55 - 0.12 * k), (7.0 + 0.35 * k, 0.8)], "#333")
+        _zig(fig, 7.0 + 0.35 * k, 0.8, 7.0 + 0.35 * k, 2.2, "#7c3aed")
+        _txt(fig, xs[k], 2.0 + 0.0, "KLM"[k], rc[k], 11)
+    _ln(fig, [(7.0, 2.2), (7.7, 2.2)], "#333", 2.5)
+    _txt(fig, 5.75, 0.08, "슬립링 + 브러시", "#92400e", 11)
+    _txt(fig, 7.35, 2.5, "<b>외부 저항 (Y)</b>", "#7c3aed", 12)
+    _txt(fig, 7.35, 2.78, "기동 시 크게 → 운전 시 단락", "#555", 10)
+    return _finish_fig(fig, [-0.2, 8.2], [-0.3, 3.6], 330)
+
+
+def single_phase_connection(kind="cap"):
+    """단상 유도전동기 결선: 콘덴서 기동형 / 셰이딩 코일형."""
+    fig = go.Figure()
+    _txt(fig, 0.3, 3.2, "<b>단상 전원</b>", "#333")
+    for y, t in ((2.6, "L"), (0.4, "N")):
+        fig.add_shape(type="circle", x0=0.22, x1=0.38, y0=y - 0.08, y1=y + 0.08, line=dict(color="#333"), fillcolor="white")
+        _txt(fig, 0.05, y, t)
+    if kind == "cap":
+        _ln(fig, [(0.38, 2.6), (5.5, 2.6)]); _ln(fig, [(0.38, 0.4), (5.5, 0.4)])
+        _ln(fig, [(1.8, 2.6), (1.8, 2.2)]); _coil(fig, 1.8, 2.2, 1.8, 0.8, "#d62828", 5); _ln(fig, [(1.8, 0.8), (1.8, 0.4)])
+        _txt(fig, 1.15, 1.5, "<b>주권선</b><br>(운전 권선)", "#d62828", 11)
+        _ln(fig, [(4.2, 2.6), (4.2, 2.35)])
+        fig.add_shape(type="line", x0=4.0, x1=4.4, y0=2.35, y1=2.35, line=dict(color="#f59e0b", width=4))
+        fig.add_shape(type="line", x0=4.0, x1=4.4, y0=2.2, y1=2.2, line=dict(color="#f59e0b", width=4))
+        _txt(fig, 4.95, 2.28, "기동 콘덴서", "#b45309", 11)
+        _ln(fig, [(4.2, 2.2), (4.2, 1.95)])
+        _ln(fig, [(4.2, 1.95), (4.42, 1.75)], "#16a34a", 3); fig.add_shape(type="circle", x0=4.15, x1=4.25, y0=1.6, y1=1.7, line=dict(color="#16a34a"))
+        _txt(fig, 5.05, 1.8, "원심 스위치<br>(75 % 속도에서 열림)", "#15803d", 10)
+        _ln(fig, [(4.2, 1.6), (4.2, 1.45)]); _coil(fig, 4.2, 1.45, 4.2, 0.6, "#1d4ed8", 3); _ln(fig, [(4.2, 0.6), (4.2, 0.4)])
+        _txt(fig, 3.45, 1.0, "<b>보조권선</b><br>(기동 권선)", "#1d4ed8", 11)
+        _txt(fig, 3.0, -0.1, "보조권선 전류가 콘덴서로 약 90° 앞섬 → 두 권선(공간 90°)이 회전자계를 만들어 기동", "#555", 11)
+        return _finish_fig(fig, [-0.2, 6.2], [-0.4, 3.4], 320)
+    _ln(fig, [(0.38, 2.6), (2.0, 2.6), (2.0, 2.3)]); _ln(fig, [(0.38, 0.4), (4.4, 0.4), (4.4, 0.9)])
+    _coil(fig, 2.0, 2.3, 2.0, 0.9, "#d62828", 4); _ln(fig, [(2.0, 0.9), (2.0, 0.7), (3.2, 0.7), (3.2, 2.5), (4.4, 2.5), (4.4, 2.3)], "#333")
+    _coil(fig, 4.4, 2.3, 4.4, 0.9, "#d62828", 4)
+    _txt(fig, 1.3, 1.6, "<b>자극 1 코일</b>", "#d62828", 11); _txt(fig, 5.45, 1.6, "<b>자극 2 코일</b>", "#d62828", 11)
+    for cx in (2.0, 4.4):
+        fig.add_shape(type="rect", x0=cx + 0.15, x1=cx + 0.55, y0=1.2, y1=2.0, line=dict(color="#b87333", width=4))
+    _txt(fig, 3.2, 2.95, "셰이딩 코일 (굵은 구리 고리, 전원과 연결 안 됨 — 스스로 단락)", "#b87333", 11)
+    _txt(fig, 3.2, -0.1, "주권선 두 개를 직렬로 전원에 연결 · 셰이딩 고리의 유도 전류가 자속을 뒤처지게 해 약한 회전자계를 만듦", "#555", 11)
+    _ln(fig, [(2.35, 2.0), (2.6, 2.8)], "#b87333", 1); _ln(fig, [(4.75, 2.0), (4.0, 2.8)], "#b87333", 1)
+    return _finish_fig(fig, [-0.2, 6.4], [-0.4, 3.3], 320)

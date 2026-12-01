@@ -58,3 +58,16 @@ def test_diagrams_build():
               wd.connection(distributed(4, 2), "D"), wd.terminal_box("Y"), wd.terminal_box("D"), wd.bldc_connection(),
               wd.dc_armature(4, 12, "lap"), wd.dc_armature(4, 13, "wave")):
         assert f.to_json()
+
+
+@pytest.mark.parametrize("kind", list(s3.IM_KINDS))
+def test_every_induction_kind_builds_named_parts(kind):
+    from motors.winding import make
+    for P in (2, 4):
+        parts = s3.build_induction_kind(make("distributed", P, 2, None), kind, cut=True)
+        names = [p.name for p in parts]
+        assert all(p.mesh or p.lines for p in parts) and len(names) >= 6
+        fig = s3.figure(parts, n_frames=2)
+        assert len(fig.data) >= len(parts)
+    expect = {"wound": "슬립링", "deep": "깊은 도체 바", "double": "안쪽 도체 바", "cap": "기동 콘덴서", "shaded": "셰이딩 코일", "cage": "단락환"}[kind]
+    assert any(expect in n for n in names)

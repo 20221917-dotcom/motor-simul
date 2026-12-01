@@ -394,3 +394,224 @@ def build_dc(poles=2, slots=24, cut=True, labels=True, field_kind="separately"):
     parts.append(Part("브러시 홀더 · 스프링", "브러시를 붙잡고 일정한 힘으로 정류자에 누릅니다.", "#9ca3af", m_h, explode=(0.4, 0.5)))
     _terminal_box(parts, "단자함 (A1·A2·F1·F2)", "전기자 단자(A1·A2)와 계자 단자(F1·F2)가 있는 상자. 결선에 따라 타여자·분권·직권·복권이 됩니다.", r=1.15)
     return parts
+
+
+# ---------------------------------------------------------------- 유도전동기 종류별 (권선형·심구형·2중 농형·단상)
+IM_KINDS = {
+    "cage": "3상 농형 (일반)",
+    "wound": "3상 권선형 (슬립링)",
+    "deep": "3상 심구형 농형 (깊은 막대)",
+    "double": "3상 2중 농형",
+    "cap": "단상 콘덴서 기동형",
+    "shaded": "단상 셰이딩 코일형",
+}
+
+
+def _coil_path(a, b, ra, rb, L, lift):
+    """슬롯 a(반지름 ra) → 앞쪽 코일 끝 → 슬롯 b(반지름 rb) → 뒤쪽 코일 끝 → 처음 (닫힌 코일 하나)."""
+    span = (b - a) % TAU
+    ts = np.linspace(a, a + span, 14)
+    p = [(ra * math.cos(a), ra * math.sin(a), -L), (ra * math.cos(a), ra * math.sin(a), L)]
+    p += [((ra + (rb - ra) * f) * math.cos(t), (ra + (rb - ra) * f) * math.sin(t), L + lift * math.sin(math.pi * f))
+          for f, t in zip(np.linspace(0, 1, 14), ts)]
+    p += [(rb * math.cos(b), rb * math.sin(b), L), (rb * math.cos(b), rb * math.sin(b), -L)]
+    p += [((rb + (ra - rb) * f) * math.cos(t), (rb + (ra - rb) * f) * math.sin(t), -L - lift * math.sin(math.pi * f))
+          for f, t in zip(np.linspace(0, 1, 14), ts[::-1])]
+    return p
+
+
+def _cage(parts, poles, bars="normal"):
+    """농형 회전자: 도체 바 + 단락환. bars = normal | deep | double."""
+    Nb = 7 * poles if poles <= 4 else 5 * poles
+    ex = (2.2, 0)
+    if bars == "double":
+        m = Mesh()
+        for k in range(Nb):
+            box(m, k * TAU / Nb + 0.1, 0.515, 0.565, -0.02, 0.02, -0.66, 0.66)
+        parts.append(Part(f"바깥 도체 바 ({Nb}개, 고저항)", "공극 쪽 가는 막대 (황동 등 저항이 큰 재료). 기동 때 회전자 주파수가 높으면 "
+                          "안쪽 막대는 누설 리액턴스가 커서 전류가 이쪽으로 몰림 → 큰 기동 토크.", "#c9a227", m, explode=ex, label=(0, 0.56, 0.45)))
+        m = Mesh()
+        for k in range(Nb):
+            box(m, k * TAU / Nb + 0.1, 0.36, 0.47, -0.03, 0.03, -0.7, 0.7)
+        parts.append(Part(f"안쪽 도체 바 ({Nb}개, 저저항)", "깊이 묻힌 굵은 구리 막대. 정상 운전(회전자 주파수 1~3 Hz) 때 전류 대부분이 흘러 효율이 좋음.",
+                          "#b87333", m, explode=ex, label=(0, 0.42, -0.45)))
+        m = Mesh(); ring(m, 0.5, 0.58, 0.6, 0.68); ring(m, 0.5, 0.58, -0.68, -0.6)
+        parts.append(Part("바깥 단락환", "바깥 막대들을 양 끝에서 묶는 고리.", "#a8841c", m, explode=ex, label=(0, 0.58, 0.66)))
+        m = Mesh(); ring(m, 0.34, 0.48, 0.7, 0.8); ring(m, 0.34, 0.48, -0.8, -0.7)
+        parts.append(Part("안쪽 단락환", "안쪽 막대들을 양 끝에서 묶는 고리 (바깥 단락환보다 축 쪽에 따로 있음).", "#9a5b2a", m, explode=ex, label=(0, 0.4, -0.78)))
+        return
+    deep = bars == "deep"
+    m = Mesh()
+    for k in range(Nb):
+        if deep:
+            box(m, k * TAU / Nb + 0.1, 0.33, 0.565, -0.013, 0.013, -0.66, 0.66)
+        else:
+            box(m, k * TAU / Nb + 0.1, 0.5, 0.565, -0.025, 0.025, -0.66, 0.66)
+    if deep:
+        parts.append(Part(f"깊은 도체 바 ({Nb}개, 심구형)", "반지름 방향으로 깊고 얇은 막대. 기동 때(60 Hz) 표피 효과로 전류가 공극 쪽 윗부분에만 흘러 "
+                          "유효 저항이 커지고(기동 토크↑), 운전 때는 단면 전체에 흘러 저항이 작아짐.", "#d4a05a", m, explode=ex, label=(0, 0.45, 0.3)))
+    else:
+        parts.append(Part(f"회전자 도체 바 ({Nb}개)", "알루미늄·구리 막대. 회전자계가 지나가면 전류가 유도되어 토크를 만듭니다 (다람쥐 쳇바퀴 모양 = 농형).",
+                          "#d4a05a", m, explode=ex, label=(0, 0.53, 0.3)))
+    m = Mesh(); r0 = 0.31 if deep else 0.44
+    ring(m, r0, 0.58, 0.6, 0.68); ring(m, r0, 0.58, -0.68, -0.6)
+    parts.append(Part("단락환 (엔드 링)", "양 끝에서 모든 도체 바를 하나로 이어 회로를 닫습니다.", "#c98a3e", m, explode=ex, label=(0, 0.58, 0.66)))
+
+
+def _fan(parts):
+    m = Mesh(); ring(m, 0.1, 0.18, -1.3, -1.12)
+    for k in range(9):
+        box(m, k * TAU / 9, 0.18, 0.95, -0.02, 0.02, -1.3, -1.14)
+    parts.append(Part("냉각 팬", "축 뒤쪽에 달려 함께 돌며 프레임 바깥으로 바람을 보냅니다 (전폐 외선형).", "#6b7280", m,
+                      explode=(-1.4, 0), label=(0, 0.95, -1.22)))
+    m = Mesh(); ring(m, 1.04, 1.1, -1.55, -0.98)
+    ring(m, 0.12, 1.1, -1.58, -1.54)
+    parts.append(Part("팬 커버", "팬을 감싸 손이 닿지 않게 하고 바람을 프레임 쪽으로 모읍니다.", "#9ca3af", m, opacity=0.45,
+                      explode=(-2.2, 0), label=(0, -1.1, -1.3)))
+
+
+def _rotor_winding(parts, poles):
+    """권선형 회전자의 3상 분포권 (회전자 슬롯 안, 반지름 0.47~0.55)."""
+    from motors.winding import make
+    wr = make("distributed", poles, 1, None)
+    sp = TAU / wr.slots
+    segs = {0: [], 1: [], 2: []}
+    for c in wr.coils:
+        segs[c.phase].append(_coil_path((c.slot_a + 0.5) * sp, (c.slot_b + 0.5) * sp, 0.55, 0.47, 0.6, 0.05 + 0.03 * ((c.slot_b - c.slot_a) % wr.slots) * sp))
+    for ph in range(3):
+        a0 = (wr.coils[[c.phase for c in wr.coils].index(ph)].slot_a + 0.5) * sp
+        parts.append(Part(f"회전자 {'abc'[ph]}상 권선", f"회전자 슬롯에 감은 {'abc'[ph]}상 코일 (고정자와 같은 극수). 세 상을 회전자 안에서 Y 결선하고 "
+                          "나머지 세 끝을 축을 따라 슬립링으로 꺼냅니다.", ["#f87171", "#4ade80", "#60a5fa"][ph], lines=segs[ph], width=4,
+                          explode=(2.2, 0), label=(0.55 * math.cos(a0), 0.55 * math.sin(a0), 0.75)))
+    return wr
+
+
+def build_induction_kind(w: Winding, kind="cage", cut=True, labels=True):
+    """유도전동기 종류별 3D 부품 목록."""
+    if kind == "cage":
+        return build_induction(w, cut, labels)
+    cutv = CUT if cut else None
+    parts = []
+    if kind in ("deep", "double"):
+        _common(parts, cutv, fins=28)
+        _stator_core(parts, w.slots, cutv, w.kind)
+        _stator_winding(parts, w, cutv)
+        _rotor_core(parts, opacity=0.4)
+        _cage(parts, w.poles, kind)
+        _fan(parts)
+        _terminal_box(parts, "단자함 (U·V·W)", "전원 3상이 들어오는 상자. 안의 연결판 배치로 Y 결선 또는 Δ 결선을 고릅니다.")
+        return parts
+    if kind == "wound":
+        _common(parts, cutv, fins=28, shaft=(-1.75, 1.35))
+        _stator_core(parts, w.slots, cutv, w.kind)
+        _stator_winding(parts, w, cutv)
+        _rotor_core(parts, opacity=0.45, name="회전자 철심 (권선형)", desc="슬롯에 절연된 3상 권선이 들어간 회전자 철심.")
+        _rotor_winding(parts, w.poles)
+        # 회전자 권선 끝 → 슬립링 리드선 (축 표면을 따라)
+        leads = []
+        for k, zr in enumerate((-1.12, -1.24, -1.36)):
+            a = math.radians(90 + 120 * k)
+            leads.append([(0.47 * math.cos(a), 0.47 * math.sin(a), -0.62), (0.13 * math.cos(a), 0.13 * math.sin(a), -0.75),
+                          (0.13 * math.cos(a), 0.13 * math.sin(a), zr)])
+        parts.append(Part("리드선 (회전자 → 슬립링)", "Y 결선한 회전자 권선의 세 끝을 축 속(또는 표면)으로 슬립링까지 이은 선.",
+                          "#7c3aed", lines=leads, width=4, explode=(2.2, 0), label=(0, 0.13, -0.9)))
+        m = Mesh()
+        for zr in (-1.12, -1.24, -1.36):
+            ring(m, 0.1, 0.24, zr - 0.04, zr + 0.04)
+        parts.append(Part("슬립링 (3개)", "축에 끼운 구리 고리 3개 (서로 절연). 회전자 권선의 세 끝이 하나씩 연결되어 함께 돕니다.",
+                          "#d4a05a", m, explode=(2.2, 0), label=(0, 0.24, -1.24)))
+        m = Mesh()
+        for zr in (-1.12, -1.24, -1.36):
+            box(m, math.pi / 2, 0.245, 0.36, -0.035, 0.035, zr - 0.03, zr + 0.03)
+        box(m, math.pi / 2, 0.36, 0.4, -0.06, 0.06, -1.42, -1.06)
+        parts.append(Part("브러시·브러시 홀더", "멈춰 있는 탄소 브러시가 도는 슬립링에 눌려 미끄러지며 전류를 주고받음 → 바깥 회로와 연결 (마모되어 정비 필요).",
+                          "#374151", m, explode=(-0.6, 0.25), label=(0, 0.42, -1.24)))
+        m = Mesh(); ring(m, 0.44, 0.5, -1.5, -0.99); ring(m, 0.12, 0.5, -1.53, -1.5)
+        parts.append(Part("슬립링 커버", "슬립링과 브러시를 감싸는 덮개.", "#9ca3af", m, opacity=0.3, explode=(-1.6, 0), label=(0, -0.5, -1.4)))
+        m = Mesh(); box(m, -math.pi / 2, 1.5, 1.95, -0.35, 0.35, -2.0, -1.4)
+        for k in range(5):
+            box(m, -math.pi / 2, 1.42, 1.5, -0.3, 0.3, -1.95 + 0.11 * k, -1.9 + 0.11 * k)
+        parts.append(Part("외부 저항기 (기동·속도 제어)", "브러시에서 나온 세 선에 연결하는 3상 가변 저항 (전동기 밖 별도 함). 기동 때 크게 → 기동 전류↓·기동 토크↑, "
+                          "운전하면서 줄이다가 단락. 저항을 바꿔 속도도 조절.", "#7c3aed", m, explode=(0, 0.6), label=(0, -1.95, -1.7)))
+        ext = [[(0, 0.4, zr), (0, 0.55, zr), (0, 0.55, -1.6 - 0.05 * k), (0, -1.42, -1.6 - 0.05 * k)] for k, zr in enumerate((-1.12, -1.24, -1.36))]
+        parts.append(Part("외부 연결선", "브러시 → 외부 저항기.", "#4b5563", lines=ext, width=3))
+        _terminal_box(parts, "단자함 (고정자 U·V·W + 회전자 K·L·M)", "고정자 3상 전원 단자와, 브러시에서 나온 회전자 단자(K·L·M)가 들어 있는 상자.")
+        return parts
+    if kind == "cap":
+        _common(parts, cutv, fins=20)
+        S = 24
+        _stator_core(parts, S, cutv, "distributed")
+        P = w.poles
+        main, aux = [], []
+        for k in range(P):
+            c0 = k * TAU / P
+            for span, rr in ((0.8, 0.7), (0.55, 0.74)):
+                a, b = c0 - span * math.pi / P, c0 + span * math.pi / P
+                if not (in_cut(c0, cutv) and in_cut(a, cutv)):
+                    main.append(_coil_path(a, b, rr, rr + 0.08, 0.6, 0.12))
+            c1 = c0 + math.pi / P
+            a, b = c1 - 0.5 * math.pi / P, c1 + 0.5 * math.pi / P
+            if not (in_cut(c1, cutv) and in_cut(a, cutv)):
+                aux.append(_coil_path(a, b, 0.66, 0.7, 0.6, 0.08))
+        parts.append(Part("주권선 (운전 권선)", "굵은 선으로 많이 감은 권선. 단상 전원에 직접 연결되어 운전 중 계속 전류가 흐름. "
+                          "단상 전류만으로는 제자리에서 맥동하는 자계뿐이라 스스로 기동하지 못함.", "#d62828", lines=main, width=5, label=(0, 0.78, 0.75)))
+        parts.append(Part("보조권선 (기동 권선)", "주권선과 전기각 90° 어긋난 위치의 가는 권선. 콘덴서로 전류 위상을 약 90° 앞서게 해 "
+                          "두 권선이 회전자계를 만들어 기동. 기동 후 원심 스위치가 끊음.", "#1d4ed8", lines=aux, width=4, label=(0, -0.68, 0.72)))
+        _rotor_core(parts, opacity=0.55)
+        _cage(parts, P)
+        m = Mesh(); ring(m, 0.1, 0.3, 0.74, 0.78)
+        for k in range(4):
+            box(m, k * TAU / 4 + 0.4, 0.2, 0.3, -0.04, 0.04, 0.78, 0.84)
+        parts.append(Part("원심 스위치 (회전부)", "축에 달린 추. 속도가 동기 속도의 약 75 % 에 이르면 원심력으로 벌어져 보조권선 회로를 끊음.",
+                          "#16a34a", m, explode=(2.2, 0), label=(0, 0.3, 0.8)))
+        m = Mesh(); box(m, math.pi / 2, 0.33, 0.42, -0.08, 0.08, 0.76, 0.86)
+        parts.append(Part("원심 스위치 (접점)", "엔드 브래킷 안쪽에 붙은 고정 접점. 보조권선·콘덴서와 직렬.", "#15803d", m, explode=(1.0, 0), label=(0, 0.42, 0.86)))
+        m = Mesh(); ring(m, 0, 0.16, -0.25, 0.3)
+        V = [(x - 0.8, y + 1.2, z) for x, y, z in m.v]; m.v = V
+        parts.append(Part("기동 콘덴서", "보조권선과 직렬로 연결되어 보조권선 전류를 약 90° 앞서게 함 → 큰 기동 토크. 프레임 위에 붙은 원통.",
+                          "#f59e0b", m, explode=(0, 0.5), label=(-0.8, 1.4, 0.05)))
+        _fan(parts)
+        _terminal_box(parts, "단자함 (L·N)", "단상 전원 두 선이 들어오는 상자.", r=1.22)
+        return parts
+    if kind == "shaded":
+        parts = []
+        m = Mesh(); ring_cut(m, 0.86, 1.02, -0.45, 0.45, cutv)
+        for a in (0, math.pi):
+            box(m, a, 0.6, 0.87, -0.2, 0.2, -0.45, 0.45)
+            ring(m, 0.58, 0.64, -0.45, 0.45, a - 0.55, a + 0.55, 10)
+        parts.append(Part("고정자 철심 (돌극 2개)", "규소강판을 쌓은 철심. 안쪽으로 튀어나온 자극 2개에 주권선을 감음 (소형·저가).",
+                          "#9aa3ad", m, label=(0, -1.02, 0.3)))
+        coil = []
+        for a in (0, math.pi):
+            c, s = math.cos(a), math.sin(a)
+            for r in (0.68, 0.72, 0.76, 0.8):
+                pts = [(-0.24, -0.48), (0.24, -0.48), (0.24, 0.48), (-0.24, 0.48), (-0.24, -0.48)]
+                coil.append([(r * c - t * s, r * s + t * c, z) for t, z in pts])
+        parts.append(Part("주권선 (자극 코일)", "자극마다 감은 코일. 단상 전원에 연결 — 혼자서는 맥동 자계만 만듦.", "#d62828", lines=coil, width=5, label=(0.8, 0, 0.55)))
+        shade = []
+        for a in (0, math.pi):
+            for dz in (0.0, 0.02):
+                ts = np.linspace(a + 0.22, a + 0.55, 10)
+                loop = [(0.585 * math.cos(t), 0.585 * math.sin(t), -0.47 - dz) for t in ts]
+                loop += [(0.585 * math.cos(t), 0.585 * math.sin(t), 0.47 + dz) for t in ts[::-1]]
+                loop.append(loop[0])
+                shade.append(loop)
+        parts.append(Part("셰이딩 코일 (구리 고리)", "자극 끝 한쪽을 감싼 단락된 굵은 구리 고리. 유도 전류가 그 부분 자속 변화를 늦춰(뒤처지게) "
+                          "자극 안에서 자속이 한쪽으로 이동 → 약한 회전자계로 기동. 회전 방향 = 셰이딩 안 된 쪽 → 셰이딩 쪽.",
+                          "#b87333", lines=shade, width=7, label=(0.58 * math.cos(0.4), 0.58 * math.sin(0.4), 0.55)))
+        _rotor_core(parts, r=(0.1, 0.56), L=0.45, opacity=0.55)
+        Nb = 17; m = Mesh()
+        for k in range(Nb):
+            box(m, k * TAU / Nb, 0.49, 0.55, -0.02, 0.02, -0.5, 0.5)
+        ring(m, 0.42, 0.56, 0.45, 0.52); ring(m, 0.42, 0.56, -0.52, -0.45)
+        parts.append(Part(f"농형 회전자 (바 {Nb}개 + 단락환)", "일반 농형과 같은 회전자.", "#d4a05a", m, explode=(1.6, 0), label=(0, 0.55, 0.5)))
+        m = Mesh(); ring(m, 0, 0.07, -1.0, 1.1)
+        parts.append(Part("축 (샤프트)", "회전자와 함께 도는 축.", "#5c5c5c", m, explode=(1.6, 0), label=(0, 0, 1.0)))
+        m = Mesh()
+        for zb in (0.7, -0.7):
+            ring(m, 0.07, 0.14, zb - 0.04, zb + 0.04)
+            box(m, math.pi / 2, 0.14, 0.95, -0.05, 0.05, zb - 0.02, zb + 0.02)
+            box(m, -math.pi / 2, 0.14, 0.95, -0.05, 0.05, zb - 0.02, zb + 0.02)
+        parts.append(Part("베어링·브래킷", "축을 받치는 소형 베어링과 철심에 고정된 브래킷 (외함 없는 개방형이 많음).", "#a3abb4", m, explode=(0.8, 0), label=(0, 0.95, 0.7)))
+        return parts
+    raise ValueError(kind)

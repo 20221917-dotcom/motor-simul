@@ -46,8 +46,21 @@ def bldc():
 
 
 def induction():
-    P = _ac_header("🔩 유도전동기 구조", "sp_im_P", [2, 4, 6, 8], 4)
-    structure_tab.render_induction({"poles": float(P), "winding": 0.0, "q": 2.0})
+    from ui.structure3d import IM_KINDS
+    st.title("🔩 유도전동기 구조")
+    st.caption(INTRO)
+    c = st.columns([2, 1, 2])
+    with c[0]:
+        kind = st.selectbox("유도전동기 종류", list(IM_KINDS), format_func=IM_KINDS.get, key="sp_im_kind")
+    with c[1]:
+        if kind == "shaded":
+            st.caption("셰이딩 코일형: 2극 (돌극 2개)")
+            P = 2
+        else:
+            P = _poles("극수", [2, 4] if kind == "cap" else [2, 4, 6, 8], 4, "sp_im_P" + ("_1" if kind == "cap" else ""))
+    with c[2]:
+        st.caption("종류를 바꾸면 3D 모델·결선도·부품 표가 함께 바뀝니다. 3상 종류는 아래에서 권선 방식·q·피치·Y/Δ 결선도 고를 수 있습니다.")
+    structure_tab.render_induction({"poles": float(P), "winding": 0.0, "q": 2.0}, kind)
 
 
 def pmsm():
